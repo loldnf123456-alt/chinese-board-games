@@ -115,10 +115,9 @@ body{background:radial-gradient(circle at 50% -10%,#30483b,#1d2b26 58%)}
       try { localStorage.setItem('snake-best', best); } catch (e) {}
     }
     document.getElementById('best').textContent = best;
-    var statusEl = document.getElementById('status');
+    var statusEl = document.getElementById('status'); if(state.status!=='won') draw.catShown=false;
     document.querySelector('.board-box').classList.toggle('is-dead',state.status==='dead'); if (state.status === 'dead') statusEl.textContent = '💀 游戏结束，得分 ' + state.score;
-    else if (state.status === 'won') { statusEl.textContent='🏆 棋盘填满，你赢了！'; if(!draw.catShown){draw.catShown=true;setTimeout(function(){window.celebrateCats&&celebrateCats('🎉 贪吃蛇通关！','棋盘填满，小花猫庆祝中');},450);} } else draw.catShown=false;
-    else if (state.status === 'playing') statusEl.textContent = timer ? '吃苹果长大，别撞墙' : '已暂停';
+    else if (state.status === 'won') { statusEl.textContent='🏆 棋盘填满，你赢了！'; if(!draw.catShown){draw.catShown=true;setTimeout(function(){window.celebrateCats&&celebrateCats('🎉 贪吃蛇通关！','棋盘填满，小花猫庆祝中');},450);} } else if (state.status === 'playing') statusEl.textContent = timer ? '吃苹果长大，别撞墙' : '已暂停';
     else statusEl.textContent = '按方向键或点开始';
     document.getElementById('btn-toggle').textContent =
       state.status === 'dead' || state.status === 'won' ? '再来一局' : timer ? '暂停' : '开始';

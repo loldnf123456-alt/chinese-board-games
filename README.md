@@ -4,7 +4,7 @@ Thirteen classic games as a zero-dependency static web app: five Chinese
 board/card games (Xiangqi, Chess, Chinese Checkers, Luzhan Junqi, Dou Dizhu),
 Gomoku, Spider Solitaire, Texas Hold'em against 3 AI opponents, 2048,
 Minesweeper, Snake, Whack-a-Mole and a vertical shooter. Play against the
-computer, or switch the five board/card games into AI-vs-AI spectator mode and
+computer, or switch the five board/card games into AI-vs-AI spectator mode, polished visuals and a five-dancing-cat win celebration and
 just watch. No build step, no CDN, no tracking — it runs fully offline in any
 modern browser, on desktop or phone.
 

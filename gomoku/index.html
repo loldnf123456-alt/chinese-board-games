@@ -101,9 +101,8 @@
     undoBtn.disabled = history.length === 0 || aiThinking;
   }
 
-  function setStatus() {
-    if (state.winner === L.BLACK) { statusEl.textContent = '🎉 你赢了！五子连珠'; document.querySelector('.board-box').classList.add('win-flash'); if(!setStatus.catShown){setStatus.catShown=true;setTimeout(function(){window.celebrateCats&&celebrateCats('🎉 五子棋获胜！','五子连珠，小花猫庆祝中');},550);} } else setStatus.catShown=false;
-    else if (state.winner === L.WHITE) statusEl.textContent = '电脑赢了，再来一局？';
+  function setStatus() { if(state.winner!==L.BLACK) setStatus.catShown=false;
+    if (state.winner === L.BLACK) { statusEl.textContent = '🎉 你赢了！五子连珠'; document.querySelector('.board-box').classList.add('win-flash'); if(!setStatus.catShown){setStatus.catShown=true;setTimeout(function(){window.celebrateCats&&celebrateCats('🎉 五子棋获胜！','五子连珠，小花猫庆祝中');},550);} } else if (state.winner === L.WHITE) statusEl.textContent = '电脑赢了，再来一局？';
     else if (state.winner === 'draw') statusEl.textContent = '棋盘下满，和棋';
     else if (aiThinking) statusEl.textContent = '电脑思考中…';
     else statusEl.textContent = '轮到你落子（黑）· 第 ' + (state.moveCount + 1) + ' 手';
