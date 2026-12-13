@@ -19,8 +19,9 @@
   #status { margin-top: 10px; text-align: center; font-size: 15px; min-height: 22px; }
   .field { margin-top: 10px; background: linear-gradient(#3d6b35, #2c5226); border: 1px solid #3a5245; border-radius: 16px; padding: 18px 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 12px; }
   .hole { position: relative; aspect-ratio: 1.15; cursor: pointer; }
-  .mound { position: absolute; left: 4%; right: 4%; bottom: 0; height: 46%; background: radial-gradient(ellipse at 50% 30%, #6b4a2a, #4a3018); border-radius: 50%; box-shadow: inset 0 8px 12px rgba(0,0,0,.55); }
-  .mole { position: absolute; left: 50%; bottom: 18%; transform: translate(-50%, 105%); font-size: clamp(44px, 15vw, 68px); line-height: 1; transition: transform .13s ease-out; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(0,0,0,.4)); }
+  .clip { position: absolute; inset: 0; overflow: hidden; }
+  .mound { z-index: 1; position: absolute; left: 4%; right: 4%; bottom: 0; height: 46%; background: radial-gradient(ellipse at 50% 30%, #6b4a2a, #4a3018); border-radius: 50%; box-shadow: inset 0 8px 12px rgba(0,0,0,.55); }
+  .mole { position: absolute; left: 50%; bottom: 26%; transform: translate(-50%, 115%); font-size: clamp(44px, 15vw, 68px); line-height: 1; transition: transform .13s ease-out; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(0,0,0,.4)); }
   .mole.up { transform: translate(-50%, 0); }
   .mole.golden { filter: drop-shadow(0 0 12px gold); }
   .mole.bonked { transform: translate(-50%, 30%) rotate(-14deg); }
@@ -67,7 +68,7 @@
   for (var i = 0; i < L.HOLES; i++) {
     var hole = document.createElement('div');
     hole.className = 'hole';
-    hole.innerHTML = '<div class="mole">🐹</div><div class="mound"></div>';
+    hole.innerHTML = '<div class="clip"><div class="mole">🐹</div></div><div class="mound"></div>';
     (function (idx) {
       hole.addEventListener('pointerdown', function () { onWhack(idx); });
     })(i);
