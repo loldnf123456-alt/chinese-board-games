@@ -154,7 +154,7 @@
   }
 
   function currentInput() {
-    if (touchTarget) return { targetX: touchTarget.x, targetY: touchTarget.y - 46 };
+    if (touchTarget) return { targetX: touchTarget.x, targetY: touchTarget.y - (touchTarget.mouse ? 0 : 46) };
     var dx = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
     var dy = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0);
     return { dx: dx, dy: dy };
@@ -208,10 +208,12 @@
   }
   canvas.addEventListener('pointerdown', function (ev) {
     touchTarget = toLogical(ev);
+    touchTarget.mouse = ev.pointerType === 'mouse';
+    canvas.setPointerCapture(ev.pointerId);
     if (state.status === 'ready') { state = L.start(state); startLoop(); }
   });
   canvas.addEventListener('pointermove', function (ev) {
-    if (touchTarget) touchTarget = toLogical(ev);
+    if (touchTarget) { var t = toLogical(ev); t.mouse = touchTarget.mouse; touchTarget = t; }
   });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (name) {
     canvas.addEventListener(name, function () { touchTarget = null; });

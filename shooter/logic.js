@@ -129,7 +129,7 @@ function tick(state, dt, input, rng) {
     var tx = input.targetX, ty = input.targetY;
     var dx = tx - player.x, dy = ty - player.y;
     var dist = Math.sqrt(dx * dx + dy * dy);
-    var maxStep = PLAYER_SPEED * 1.6 * dt;
+    var maxStep = PLAYER_SPEED * 3.2 * dt;
     if (dist > 1) {
       var stepLen = Math.min(dist, maxStep);
       player.x += dx / dist * stepLen;

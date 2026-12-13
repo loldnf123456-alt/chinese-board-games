@@ -111,10 +111,12 @@
       state.status === 'dead' || state.status === 'won' ? '再来一局' : timer ? '暂停' : '开始';
   }
 
+  var lastStepAt = 0;
   function schedule() {
     stop();
     if (state.status === 'dead' || state.status === 'won') { draw(); return; }
     timer = setTimeout(function () {
+      lastStepAt = Date.now();
       state = L.step(state);
       draw();
       schedule();
@@ -124,8 +126,16 @@
 
   function setDir(dir) {
     if (state.status === 'dead' || state.status === 'won') return;
+    var before = state.queue.length;
     state = L.setDirection(state, dir);
-    if (!timer) schedule();
+    if (!timer) { schedule(); }
+    else if (state.queue.length > before && Date.now() - lastStepAt > L.speedForScore(state.score) * 0.45) {
+      // 转向已过半个步进间隔：立刻走一步，消除按键延迟感
+      stop();
+      lastStepAt = Date.now();
+      state = L.step(state);
+      schedule();
+    }
     draw();
   }
 
