@@ -18,10 +18,10 @@
   .scorebox .value { font-size: 24px; font-weight: bold; color: #e8c877; font-variant-numeric: tabular-nums; }
   #status { margin-top: 10px; text-align: center; font-size: 15px; min-height: 22px; }
   .field { margin-top: 10px; background: linear-gradient(#3d6b35, #2c5226); border: 1px solid #3a5245; border-radius: 16px; padding: 18px 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 12px; }
-  .hole { position: relative; aspect-ratio: 1.15; cursor: pointer; }
-  .clip { position: absolute; inset: 0; overflow: hidden; }
+  .hole { position: relative; aspect-ratio: 1.15; cursor: pointer; container-type: size; }
+  .clip { position: absolute; inset: 0 0 16% 0; overflow: hidden; }
   .mound { z-index: 1; position: absolute; left: 4%; right: 4%; bottom: 0; height: 46%; background: radial-gradient(ellipse at 50% 30%, #6b4a2a, #4a3018); border-radius: 50%; box-shadow: inset 0 8px 12px rgba(0,0,0,.55); }
-  .mole { position: absolute; left: 50%; bottom: 26%; transform: translate(-50%, 115%); font-size: clamp(44px, 15vw, 68px); line-height: 1; transition: transform .13s ease-out; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(0,0,0,.4)); }
+  .mole { position: absolute; left: 50%; bottom: 33%; transform: translate(-50%, 180%); font-size: 62cqh; line-height: 1; transition: transform .13s ease-out; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(0,0,0,.4)); }
   .mole.up { transform: translate(-50%, 0); }
   .mole.golden { filter: drop-shadow(0 0 12px gold); }
   .mole.bonked { transform: translate(-50%, 30%) rotate(-14deg); }
@@ -61,8 +61,8 @@
   <div class="controls"><button id="btn-start">开始游戏</button></div>
   <p class="tip">打中 +10、金地鼠 +30、打空 -2 并断连击；连击满 10 次额外 +20。越到后面地鼠冒得越快。</p>
 </div>
-<script src="../shared/celebrate.js"></script>
-<script src="logic.js"></script>
+<script src="../shared/celebrate.js?v=20261213b"></script>
+<script src="logic.js?v=20261213b"></script>
 <script>
 (function () {
   var L = window.WhackLogic;

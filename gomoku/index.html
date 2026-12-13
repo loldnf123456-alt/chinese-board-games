@@ -43,8 +43,8 @@
   </div>
   <p class="tip">连成五子获胜（长连也算）。电脑会进攻也会堵你的活三冲四。</p>
 </div>
-<script src="../shared/celebrate.js"></script>
-<script src="logic.js"></script>
+<script src="../shared/celebrate.js?v=20261213b"></script>
+<script src="logic.js?v=20261213b"></script>
 <script>
 (function () {
   var L = window.GomokuLogic;
@@ -61,14 +61,15 @@
 
   function draw() {
     var wood = ctx.createLinearGradient(0,0,720,720); wood.addColorStop(0,'#ecca82'); wood.addColorStop(.55,'#dcb36a'); wood.addColorStop(1,'#c99a4e'); ctx.fillStyle = wood; ctx.fillRect(0, 0, 720, 720); ctx.strokeStyle='rgba(122,82,30,.08)'; for(var wi=0;wi<28;wi++){ctx.beginPath();ctx.moveTo(0,wi*27+((wi*37)%13));ctx.bezierCurveTo(180,wi*27+8,520,wi*27-8,720,wi*27+4);ctx.stroke();}
-    ctx.strokeStyle = '#7a5a28';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#6b4a1c';
+    ctx.lineWidth = 2;
     for (var i = 0; i < 15; i++) {
       ctx.beginPath(); ctx.moveTo(pos(i), pos(0)); ctx.lineTo(pos(i), pos(14)); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(pos(0), pos(i)); ctx.lineTo(pos(14), pos(i)); ctx.stroke();
     }
+    ctx.lineWidth = 3; ctx.strokeRect(pos(0), pos(0), pos(14) - pos(0), pos(14) - pos(0));
     // 星位
-    ctx.fillStyle = '#7a5a28';
+    ctx.fillStyle = '#6b4a1c';
     [3, 7, 11].forEach(function (x) {
       [3, 7, 11].forEach(function (y) {
         ctx.beginPath(); ctx.arc(pos(x), pos(y), 5, 0, Math.PI * 2); ctx.fill();
