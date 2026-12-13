@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>国际象棋 · 单机打电脑</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #1d2b26; color: #f2ead8; min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 14px 10px 28px; user-select: none; -webkit-user-select: none;
+  }
+  header { width: min(94vw, 520px); display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  header h1 { font-size: 24px; letter-spacing: 3px; color: #e8c877; }
+  header .sub { font-size: 12px; color: #b9c4bb; margin-top: 2px; }
+  .back {
+    margin-left: auto; flex: none; text-decoration: none; color: #f2ead8;
+    background: #26382f; border: 1px solid #3a5245; border-radius: 10px;
+    padding: 8px 14px; font-size: 14px;
+  }
+  .back:active { background: #2f463a; }
+
+  .status {
+    width: min(94vw, 520px); background: #26382f; border: 1px solid #3a5245;
+    border-radius: 12px; padding: 10px 14px; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 10px; min-height: 48px;
+  }
+  .turn-dot {
+    width: 22px; height: 22px; border-radius: 50%; flex: none;
+    background: #fff; border: 2px solid #8a7a5a;
+    display: flex; align-items: center; justify-content: center; font-size: 14px; color: #111;
+  }
+  .turn-dot.black { background: #1a1a1a; color: #f2ead8; border-color: #555; }
+  #statusText { font-size: 16px; line-height: 1.4; }
+  #statusText .warn { color: #ff9d8a; font-weight: bold; }
+  #statusText .good { color: #a8e6a1; font-weight: bold; }
+
+  .captured {
+    width: min(94vw, 520px); min-height: 26px; display: flex; align-items: center;
+    gap: 6px; font-size: 13px; color: #b9c4bb; padding: 2px 4px;
+  }
+  .captured .glyphs { font-size: 20px; line-height: 1; letter-spacing: 1px;
+    font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif; }
+  .captured .glyphs .cb { color: #111; text-shadow: 0 0 2px #cbbfa5, 0 1px 1px #cbbfa5; }
+  .captured .glyphs .cw { color: #fff; text-shadow: 0 0 2px #000, 0 1px 2px #000; }
+  .captured .adv { color: #e8c877; font-weight: bold; }
+
+  .board-wrap { position: relative; }
+  .board {
+    --size: min(94vw, 520px);
+    width: var(--size); height: var(--size);
+    display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+    border: 6px solid #5d4630; border-radius: 8px; overflow: hidden;
+    box-shadow: 0 8px 28px rgba(0,0,0,.5); touch-action: manipulation;
+  }
+  .sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .sq.light { background: #f0d9b5; }
+  .sq.dark { background: #b58863; }
+  .sq.last { box-shadow: inset 0 0 0 100px rgba(255, 213, 79, .45); }
+  .sq.selected { box-shadow: inset 0 0 0 100px rgba(129, 199, 132, .65); }
+  .sq.check { box-shadow: inset 0 0 0 100px rgba(229, 57, 53, .75); }
+  .sq .coord {
+    position: absolute; font-size: calc(var(--size) / 8 * 0.22); font-weight: bold;
+    pointer-events: none; line-height: 1;
+  }
+  .sq.light .coord { color: #b58863; }
+  .sq.dark .coord { color: #f0d9b5; }
+  .sq .coord.file { right: 3px; bottom: 2px; }
+  .sq .coord.rank { left: 3px; top: 2px; }
+  .piece {
+    font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+    font-size: calc(var(--size) / 8 * 0.80); line-height: 1; pointer-events: none;
+  }
+  .piece.white { color: #ffffff; text-shadow: 0 0 3px #000, 1px 1px 2px #000, -1px -1px 2px #000, 1px -1px 2px #000, -1px 1px 2px #000; }
+  .piece.black { color: #141414; text-shadow: 0 0 2px rgba(255,255,255,.35), 0 1px 2px rgba(255,255,255,.25); }
+  .sq .dot {
+    position: absolute; width: 30%; height: 30%; border-radius: 50%;
+    background: rgba(46, 90, 60, .45); pointer-events: none;
+  }
+  .sq .ring {
+    position: absolute; inset: 3%; border-radius: 50%;
+    border: calc(var(--size) / 8 * 0.07) solid rgba(46, 90, 60, .55); pointer-events: none;
+  }
+
+  .controls { width: min(94vw, 520px); display: flex; gap: 10px; margin-top: 14px; }
+  .btn {
+    flex: 1; padding: 13px 0; font-size: 16px; border-radius: 12px; cursor: pointer;
+    background: #26382f; color: #f2ead8; border: 1px solid #3a5245;
+    font-family: inherit; text-align: center; text-decoration: none; display: block;
+  }
+  .btn:active { background: #2f463a; transform: scale(.98); }
+  .btn.primary { background: #8a6d2f; border-color: #a8894a; color: #fff8e7; font-weight: bold; }
+  .btn.primary:active { background: #9c7d38; }
+  .btn:disabled { opacity: .45; }
+
+  .difficulty { width: min(94vw, 520px); display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .difficulty .label { font-size: 14px; color: #b9c4bb; flex: none; }
+  .difficulty .btn { padding: 9px 0; font-size: 15px; }
+  .difficulty .btn.active { background: #e8c877; color: #3a2f14; border-color: #e8c877; font-weight: bold; }
+
+  .mode-switch { width: min(94vw, 520px); display: flex; gap: 10px; margin-bottom: 10px; }
+  .mode-switch .btn { padding: 10px 0; font-size: 15px; }
+  .mode-switch .btn.active { background: #e8c877; color: #3a2f14; border-color: #e8c877; font-weight: bold; }
+  .hidden { display: none !important; }
+  .aivai-rule { width: min(94vw, 520px); margin-top: 10px; font-size: 13px; color: #93a79a; line-height: 1.6; text-align: center; }
+
+  .moves {
+    width: min(94vw, 520px); margin-top: 14px; background: #22332a;
+    border: 1px solid #33493c; border-radius: 12px; padding: 10px 14px;
+  }
+  .moves h2 { font-size: 14px; color: #b9c4bb; margin-bottom: 6px; font-weight: normal; }
+  #moveList {
+    display: grid; grid-template-columns: 44px 1fr 1fr; gap: 3px 8px;
+    font-size: 15px; font-variant-numeric: tabular-nums; max-height: 132px; overflow-y: auto;
+  }
+  #moveList .num { color: #8fa398; }
+  #moveList .empty { grid-column: 1 / -1; color: #8fa398; font-size: 14px; }
+
+  .hint { width: min(94vw, 520px); margin-top: 14px; font-size: 13px; color: #93a79a; line-height: 1.7; }
+
+  .overlay {
+    position: absolute; inset: 0; background: rgba(15, 22, 18, .72);
+    display: none; align-items: center; justify-content: center; border-radius: 8px; z-index: 5;
+  }
+  .overlay.show { display: flex; }
+  .overlay .card {
+    background: #26382f; border: 1px solid #4a6a58; border-radius: 16px;
+    padding: 24px 26px; text-align: center; max-width: 86%;
+    box-shadow: 0 12px 36px rgba(0,0,0,.55);
+  }
+  .overlay .card .big { font-size: 30px; margin-bottom: 6px; }
+  .overlay .card h2 { font-size: 24px; color: #e8c877; margin-bottom: 8px; }
+  .overlay .card p { font-size: 15px; color: #d8e2da; line-height: 1.6; margin-bottom: 16px; }
+  .overlay .card .row { display: flex; gap: 10px; }
+  .overlay .card .btn { padding: 11px 18px; }
+
+  .promo-overlay {
+    position: fixed; inset: 0; background: rgba(10, 16, 13, .66);
+    display: none; align-items: center; justify-content: center; z-index: 20; padding: 16px;
+  }
+  .promo-overlay.show { display: flex; }
+  .promo-card {
+    background: #26382f; border: 1px solid #4a6a58; border-radius: 16px;
+    padding: 20px; text-align: center; width: min(92vw, 380px);
+  }
+  .promo-card h2 { font-size: 19px; color: #e8c877; margin-bottom: 14px; }
+  .promo-choices { display: flex; gap: 10px; justify-content: center; }
+  .promo-choice {
+    flex: 1; background: #f0d9b5; border: 2px solid #b58863; border-radius: 12px;
+    padding: 10px 0 8px; cursor: pointer; font-family: inherit;
+  }
+  .promo-choice:active { background: #e2c491; }
+  .promo-choice .glyph {
+    display: block; font-size: 44px; line-height: 1.1; color: #fff;
+    font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+    text-shadow: 0 0 3px #000, 1px 1px 2px #000, -1px -1px 2px #000;
+  }
+  .promo-choice .name { display: block; font-size: 14px; color: #5d4630; margin-top: 2px; }
+  .promo-cancel { margin-top: 14px; width: 100%; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>♞ 国际象棋</h1>
+    <div class="sub" id="subtitle">你执白先行 · 电脑执黑</div>
+  </div>
+  <a class="back" href="../index.html">‹ 返回主页</a>
+</header>
+
+<div class="mode-switch">
+  <button class="btn active" id="modeHumanBtn" type="button">人机对战</button>
+  <button class="btn" id="modeAivaiBtn" type="button">电脑对电脑</button>
+</div>
+
+<div class="status">
+  <div class="turn-dot" id="turnDot">♔</div>
+  <div id="statusText">轮到你走（白方）</div>
+</div>
+
+<div class="captured" id="capturedByWhite"><span id="capWhiteLabel">你吃掉：</span><span class="glyphs"></span><span class="adv"></span></div>
+
+<div class="board-wrap">
+  <div class="board" id="board"></div>
+  <div class="overlay" id="gameOverOverlay">
+    <div class="card">
+      <div class="big" id="overIcon">♔</div>
+      <h2 id="overTitle">对局结束</h2>
+      <p id="overText"></p>
+      <div class="row">
+        <button class="btn primary" id="againBtn" type="button">再来一局</button>
+        <button class="btn" id="overUndoBtn" type="button">悔棋</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="captured" id="capturedByBlack"><span id="capBlackLabel">电脑吃掉：</span><span class="glyphs"></span><span class="adv"></span></div>
+
+<div id="humanControls">
+  <div class="controls">
+    <button class="btn primary" id="restartBtn" type="button">⟳ 重开</button>
+    <button class="btn" id="undoBtn" type="button">↩ 悔棋</button>
+    <a class="btn" href="../index.html">返回主页</a>
+  </div>
+
+  <div class="difficulty">
+    <span class="label">电脑难度</span>
+    <button class="btn" id="easyBtn" type="button">简单</button>
+    <button class="btn active" id="normalBtn" type="button">普通</button>
+  </div>
+</div>
+
+<div id="aivaiControls" class="hidden">
+  <div class="controls">
+    <button class="btn primary" id="playPauseBtn" type="button">▶ 开始</button>
+    <button class="btn" id="stepBtn" type="button">单步</button>
+    <button class="btn" id="aivaiRestartBtn" type="button">⟳ 重开</button>
+  </div>
+  <div class="difficulty">
+    <span class="label">观战速度</span>
+    <button class="btn speed-btn" type="button" data-speed="1200">慢</button>
+    <button class="btn speed-btn active" type="button" data-speed="600">中</button>
+    <button class="btn speed-btn" type="button" data-speed="200">快</button>
+  </div>
+  <p class="aivai-rule">观战规则：白黑双方都由电脑自动对弈；满 300 步（半步计）未分胜负判和。</p>
+</div>
+
+<div class="moves">
+  <h2>棋谱</h2>
+  <div id="moveList"><span class="empty">还没走棋，点一个白子开始</span></div>
+</div>
+
+<p class="hint" id="hintHuman">
+  玩法：点选白子，绿点是可走位置、绿圈是可吃子位置，再点目标格落子。
+  王车易位：点王，再点它横走两格的位置（g1 或 c1）。
+  吃过路兵、兵升变（到对方底线时选升变棋子）都按正式规则。
+  被将军时只能走解将步。悔棋一次退回你和电脑各一步。
+</p>
+<p class="hint hidden" id="hintAivai">
+  观战玩法：白黑双方都由电脑自动走子（兵升变由电脑自动选子），黄色高亮是刚走棋子的出发格和落点格。
+  可随时暂停、暂停时单步走一步，或切换慢 / 中 / 快三档速度。
+  对弈到将死、逼和或子力不足判和为止；为防长局，满 300 步（半步计）未分胜负直接判和。
+  结算后点「再来一局」即可重新开打。
+</p>
+
+<div class="promo-overlay" id="promoOverlay">
+  <div class="promo-card">
+    <h2>兵升变：选一个棋子</h2>
+    <div class="promo-choices">
+      <button class="promo-choice" type="button" data-promo="q"><span class="glyph">♕</span><span class="name">后</span></button>
+      <button class="promo-choice" type="button" data-promo="r"><span class="glyph">♖</span><span class="name">车</span></button>
+      <button class="promo-choice" type="button" data-promo="b"><span class="glyph">♗</span><span class="name">象</span></button>
+      <button class="promo-choice" type="button" data-promo="n"><span class="glyph">♘</span><span class="name">马</span></button>
+    </div>
+    <button class="btn promo-cancel" id="promoCancelBtn" type="button">取消</button>
+  </div>
+</div>
+
+<script src="logic.js"></script>
+<script>
+(function () {
+  'use strict';
+  var L = window.ChessLogic;
+  var GLYPH = {
+    K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙',
+    k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟'
+  };
+  var PIECE_NAME = { k: '王', q: '后', r: '车', b: '象', n: '马', p: '兵' };
+
+  var boardEl = document.getElementById('board');
+  var statusEl = document.getElementById('statusText');
+  var turnDotEl = document.getElementById('turnDot');
+  var moveListEl = document.getElementById('moveList');
+  var overlayEl = document.getElementById('gameOverOverlay');
+  var promoOverlayEl = document.getElementById('promoOverlay');
+
+  var state;            // 当前局面
+  var historyStates;    // 每一步之前的局面栈（悔棋用）
+  var historyMoves;     // 已走的 move 列表
+  var historySAN;       // 已走的记谱列表
+  var selected;         // {r,c} 当前选中的白子
+  var selectedMoves;    // 选中棋子的合法步
+  var lastMove;         // 上一步（高亮用）
+  var thinking;         // 电脑思考中
+  var aiTimer;
+  var pendingPromo;     // 等待选升变子的走法候选
+  var difficulty = 'normal'; // easy = 深度2，normal = 深度3（残局自动4）
+  var notice = '';      // 临时提示（如悔棋失败原因），下一次落子后清除
+
+  // 模式：human = 人机对战（原有），aivai = 电脑对电脑观战
+  var MAX_PLIES = 300;  // 观战防长局上限（半步计），满步未分胜负判和
+  var mode = 'human';
+  try {
+    if (new URLSearchParams(window.location.search).get('mode') === 'aivai') mode = 'aivai';
+  } catch (e) { /* 老浏览器无 URLSearchParams 时保持人机模式 */ }
+  var aivaiRunning = false; // 观战自动对弈进行中
+  var aivaiTimer = null;
+  var aivaiSpeed = 600;     // 每步间隔 ms：慢 1200 / 中 600 / 快 200
+  var capDraw = false;      // 已达 300 步上限判和（观战模式）
+
+  function isAivai() { return mode === 'aivai'; }
+  // 当前对局是否已结束（含观战步数上限判和）；st 可传已算好的 gameStatus
+  function isOver(st) {
+    st = st || L.gameStatus(state);
+    return st.over || capDraw;
+  }
+
+  // 建棋盘格子（只建一次，之后只更新内容）
+  var squares = [];
+  for (var r = 0; r < 8; r++) {
+    squares.push([]);
+    for (var c = 0; c < 8; c++) {
+      var sq = document.createElement('div');
+      sq.className = 'sq ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+      sq.dataset.r = r; sq.dataset.c = c;
+      if (c === 0) {
+        var rank = document.createElement('span');
+        rank.className = 'coord rank'; rank.textContent = String(8 - r);
+        sq.appendChild(rank);
+      }
+      if (r === 7) {
+        var file = document.createElement('span');
+        file.className = 'coord file'; file.textContent = 'abcdefgh'[c];
+        sq.appendChild(file);
+      }
+      sq.addEventListener('click', onSquareClick);
+      boardEl.appendChild(sq);
+      squares[r].push(sq);
+    }
+  }
+
+  function stopAivaiTimer() {
+    if (aivaiTimer) { clearTimeout(aivaiTimer); aivaiTimer = null; }
+  }
+
+  // autoStartAivai 为真时（观战模式进入/重开/再来一局）新局立即自动对弈
+  function newGame(autoStartAivai) {
+    if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+    stopAivaiTimer();
+    aivaiRunning = false;
+    capDraw = false;
+    state = L.initialState();
+    historyStates = [];
+    historyMoves = [];
+    historySAN = [];
+    selected = null;
+    selectedMoves = [];
+    lastMove = null;
+    thinking = false;
+    pendingPromo = null;
+    notice = '';
+    promoOverlayEl.classList.remove('show');
+    render();
+    if (isAivai() && autoStartAivai) startAivai();
+  }
+
+  function statusInfo() {
+    var st = L.gameStatus(state);
+    if (st.result === 'checkmate') {
+      if (isAivai()) {
+        return { html: '<span class="good">将死！' + (st.winner === 'w' ? '白方' : '黑方') +
+          '电脑获胜</span> · 共走 ' + historyMoves.length + ' 步', over: true, st: st };
+      }
+      return st.winner === 'w'
+        ? { html: '<span class="good">将死！你赢了 🎉</span>', over: true, st: st }
+        : { html: '<span class="warn">你被将死了，电脑获胜</span>', over: true, st: st };
+    }
+    if (st.result === 'stalemate') {
+      return { html: '<span class="warn">逼和（无路可走但未被将军），和棋</span>' +
+        (isAivai() ? ' · 共走 ' + historyMoves.length + ' 步' : ''), over: true, st: st };
+    }
+    if (st.result === 'draw') {
+      return { html: '双方子力不足以将死，和棋' +
+        (isAivai() ? ' · 共走 ' + historyMoves.length + ' 步' : ''), over: true, st: st };
+    }
+    if (capDraw) {
+      return { html: '<span class="warn">已达 ' + MAX_PLIES + ' 步上限，判和</span> · 共走 ' +
+        historyMoves.length + ' 步', over: true, st: st };
+    }
+    if (isAivai()) {
+      var side = state.turn === 'w' ? '白方' : '黑方';
+      var prefix = aivaiRunning ? '' : '已暂停 · ';
+      var check = st.inCheck ? '<span class="warn">将军！</span>' : '';
+      return { html: prefix + check + '轮到' + side + '电脑走 · 已走 ' +
+        historyMoves.length + ' / ' + MAX_PLIES + ' 步', over: false, st: st };
+    }
+    if (thinking) return { html: '电脑思考中…', over: false, st: st };
+    if (state.turn === 'w') {
+      if (st.inCheck) return { html: '<span class="warn">将军！</span>轮到你，必须解将', over: false, st: st };
+      return { html: '轮到你走（白方）', over: false, st: st };
+    }
+    return { html: st.inCheck ? '将军！电脑必须解将' : '轮到电脑走（黑方）', over: false, st: st };
+  }
+
+  function render() {
+    var info = statusInfo();
+    var st = info.st;
+    statusEl.innerHTML = notice ? notice : info.html;
+    var whiteTurn = state.turn === 'w';
+    turnDotEl.className = 'turn-dot' + (whiteTurn ? '' : ' black');
+    turnDotEl.textContent = whiteTurn ? '♔' : '♚';
+
+    var checkKing = null;
+    if (st.inCheck) checkKing = L.findKing(state.board, state.turn);
+
+    for (var r = 0; r < 8; r++) {
+      for (var c = 0; c < 8; c++) {
+        var sq = squares[r][c];
+        // 清掉旧棋子/标记，保留坐标
+        var olds = sq.querySelectorAll('.piece,.dot,.ring');
+        for (var i = 0; i < olds.length; i++) olds[i].remove();
+        sq.classList.toggle('last', !!lastMove &&
+          ((lastMove.from.r === r && lastMove.from.c === c) ||
+           (lastMove.to.r === r && lastMove.to.c === c)));
+        sq.classList.toggle('selected', !!selected && selected.r === r && selected.c === c);
+        sq.classList.toggle('check', !!checkKing && checkKing.r === r && checkKing.c === c);
+
+        var piece = state.board[r][c];
+        if (piece) {
+          var el = document.createElement('span');
+          el.className = 'piece ' + (L.colorOf(piece) === 'w' ? 'white' : 'black');
+          el.textContent = GLYPH[piece];
+          sq.appendChild(el);
+        }
+        // 选中棋子的可走位置：空位绿点、吃子绿圈
+        for (var j = 0; j < selectedMoves.length; j++) {
+          var m = selectedMoves[j];
+          if (m.to.r === r && m.to.c === c) {
+            var mark = document.createElement('span');
+            mark.className = m.captured ? 'ring' : 'dot';
+            sq.appendChild(mark);
+            break;
+          }
+        }
+      }
+    }
+
+    renderCaptured();
+    renderMoveList();
+
+    if (info.over) {
+      document.getElementById('overIcon').textContent =
+        st.result === 'checkmate' ? (st.winner === 'w' ? '♔' : '♚') : '½';
+      if (isAivai()) {
+        document.getElementById('overTitle').textContent =
+          st.result === 'checkmate' ? (st.winner === 'w' ? '白方电脑获胜！' : '黑方电脑获胜！')
+          : st.result === 'stalemate' ? '逼和 · 和棋' : '和棋';
+        document.getElementById('overText').textContent =
+          st.result === 'checkmate'
+            ? (st.winner === 'w' ? '白方' : '黑方') + '电脑将死了对方，本局共走 ' +
+              historyMoves.length + ' 步。点「再来一局」重新开打。'
+            : st.result === 'stalemate'
+              ? '轮到一方无任何合法步，但王没有被将军，按规则判和。本局共走 ' +
+                historyMoves.length + ' 步。'
+              : capDraw
+                ? '本局已走满 ' + MAX_PLIES + ' 步（半步计）仍未分胜负，按观战防长局规则判和。'
+                : '双方剩下的子力已经不可能将死对方，判和。本局共走 ' +
+                  historyMoves.length + ' 步。';
+      } else {
+        document.getElementById('overTitle').textContent =
+          st.result === 'checkmate' ? (st.winner === 'w' ? '你赢了！' : '电脑获胜')
+          : st.result === 'stalemate' ? '逼和 · 和棋' : '和棋';
+        document.getElementById('overText').textContent =
+          st.result === 'checkmate'
+            ? (st.winner === 'w' ? '你把电脑将死了，下得漂亮！' : '你被将死了。可以悔棋重下，或者再来一局。')
+            : st.result === 'stalemate'
+              ? '轮到一方无任何合法步，但王没有被将军，按规则判和。'
+              : '双方剩下的子力已经不可能将死对方，判和。';
+      }
+      document.getElementById('overUndoBtn').classList.toggle('hidden', isAivai());
+      overlayEl.classList.add('show');
+    } else {
+      overlayEl.classList.remove('show');
+    }
+    updateAivaiControls(info.over);
+  }
+
+  // 观战控制条状态：开始/暂停文案、终局后禁用
+  function updateAivaiControls(over) {
+    var playPauseBtn = document.getElementById('playPauseBtn');
+    var stepBtn = document.getElementById('stepBtn');
+    if (!playPauseBtn || !stepBtn) return;
+    playPauseBtn.textContent = aivaiRunning ? '⏸ 暂停'
+      : (historyMoves.length === 0 ? '▶ 开始' : '▶ 继续');
+    playPauseBtn.disabled = !!over;
+    stepBtn.disabled = !!over;
+  }
+
+  function renderCaptured() {
+    var byWhite = [], byBlack = [];
+    var whiteScore = 0, blackScore = 0;
+    historyMoves.forEach(function (m) {
+      if (!m.captured) return;
+      if (L.colorOf(m.piece) === 'w') { byWhite.push(m.captured); whiteScore += L.PIECE_VALUE[L.typeOf(m.captured)]; }
+      else { byBlack.push(m.captured); blackScore += L.PIECE_VALUE[L.typeOf(m.captured)]; }
+    });
+    var order = { q: 0, r: 1, b: 2, n: 3, p: 4, k: 5 };
+    var sortFn = function (a, b) { return order[L.typeOf(a)] - order[L.typeOf(b)]; };
+    byWhite.sort(sortFn); byBlack.sort(sortFn);
+    fillCaptured('capturedByWhite', byWhite, 'cb', whiteScore - blackScore);
+    fillCaptured('capturedByBlack', byBlack, 'cw', blackScore - whiteScore);
+  }
+
+  function fillCaptured(id, pieces, cls, advantage) {
+    var box = document.getElementById(id);
+    var glyphs = box.querySelector('.glyphs');
+    glyphs.innerHTML = pieces.map(function (p) {
+      return '<span class="' + cls + '">' + GLYPH[p] + '</span>';
+    }).join('');
+    box.querySelector('.adv').textContent =
+      advantage > 0 ? '+' + Math.round(advantage / 100) : '';
+  }
+
+  function renderMoveList() {
+    if (historySAN.length === 0) {
+      moveListEl.innerHTML = '<span class="empty">' +
+        (isAivai() ? '还没走棋，点「开始」看电脑对弈' : '还没走棋，点一个白子开始') + '</span>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < historySAN.length; i += 2) {
+      html += '<span class="num">' + (i / 2 + 1) + '.</span>' +
+        '<span>' + historySAN[i] + '</span>' +
+        '<span>' + (historySAN[i + 1] || '') + '</span>';
+    }
+    moveListEl.innerHTML = html;
+    moveListEl.scrollTop = moveListEl.scrollHeight;
+  }
+
+  function doMove(move) {
+    historySAN.push(L.moveToSAN(state, move));
+    historyStates.push(state);
+    historyMoves.push(move);
+    state = L.applyMove(state, move);
+    lastMove = move;
+    selected = null;
+    selectedMoves = [];
+    notice = '';
+  }
+
+  function onSquareClick(ev) {
+    if (isAivai()) return; // 观战模式棋盘不可点选
+    var r = parseInt(ev.currentTarget.dataset.r, 10);
+    var c = parseInt(ev.currentTarget.dataset.c, 10);
+    if (thinking || state.turn !== 'w') return;
+    if (L.gameStatus(state).over) return;
+
+    // 点了选中棋子的可走位置 → 落子（升变则先选子）
+    if (selected) {
+      var targets = selectedMoves.filter(function (m) { return m.to.r === r && m.to.c === c; });
+      if (targets.length > 0) {
+        if (targets[0].promotion) {
+          pendingPromo = targets;
+          promoOverlayEl.classList.add('show');
+          return;
+        }
+        playerMove(targets[0]);
+        return;
+      }
+    }
+    // 点选自己的白子
+    var piece = state.board[r][c];
+    if (piece && L.colorOf(piece) === 'w') {
+      if (selected && selected.r === r && selected.c === c) {
+        selected = null; selectedMoves = [];
+      } else {
+        selected = { r: r, c: c };
+        // 升变四种选择在同一格只标一个点，去重后用于显示；落子时用完整列表
+        selectedMoves = L.legalMovesFrom(state, r, c);
+        if (selectedMoves.length === 0) {
+          notice = '这个' + PIECE_NAME[L.typeOf(piece)] + '现在无路可走' +
+            (L.isInCheck(state, 'w') ? '（被将军时只能解将）' : '');
+        } else {
+          notice = '';
+        }
+      }
+      render();
+      return;
+    }
+    // 点了别处 → 取消选中
+    if (selected) { selected = null; selectedMoves = []; notice = ''; render(); }
+  }
+
+  function playerMove(move) {
+    doMove(move);
+    render();
+    if (L.gameStatus(state).over) return;
+    thinking = true;
+    render();
+    aiTimer = setTimeout(aiMove, 420);
+  }
+
+  function aiMove() {
+    aiTimer = null;
+    if (isAivai()) return;
+    var move = difficulty === 'easy'
+      ? L.findBestMove(state, { depth: 2, randomness: 60 })
+      : L.findBestMove(state, { randomness: 15 }); // 普通：深度3，残局自动加深
+    thinking = false;
+    if (move) doMove(move);
+    render();
+  }
+
+  function undo() {
+    if (isAivai()) return; // 观战模式无悔棋
+    if (historyMoves.length === 0) {
+      notice = '还没走棋，没法悔棋';
+      render();
+      return;
+    }
+    if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+    thinking = false;
+    promoOverlayEl.classList.remove('show');
+    pendingPromo = null;
+    // 退回双方各一步；若电脑还没走（你刚落子/你将死了电脑），只退你的一步
+    var plies = state.turn === 'w' ? Math.min(2, historyMoves.length) : 1;
+    for (var i = 0; i < plies; i++) {
+      state = historyStates.pop();
+      historyMoves.pop();
+      historySAN.pop();
+    }
+    lastMove = historyMoves.length ? historyMoves[historyMoves.length - 1] : null;
+    selected = null;
+    selectedMoves = [];
+    notice = '已悔棋，轮到你走';
+    render();
+  }
+
+  /* ---------- 电脑对电脑观战 ---------- */
+
+  // 观战走一步：双方都用现有 AI（深度 2 保流畅，升变由 AI 自动选子）。
+  // 返回是否还能继续（未终局且未达步数上限）。
+  function aivaiStep() {
+    if (!isAivai() || isOver()) return false;
+    var move = L.findBestMove(state, { depth: 2, randomness: 25 });
+    if (!move) { render(); return false; } // 无合法步即终局，render 会结算
+    doMove(move);
+    // 步数上限判和：将死/逼和/子力不足优先，满 300 步且未终局才判和
+    if (historyMoves.length >= MAX_PLIES && !L.gameStatus(state).over) capDraw = true;
+    var over = isOver();
+    if (over) { aivaiRunning = false; stopAivaiTimer(); }
+    render();
+    return !over;
+  }
+
+  // setTimeout 分步调度：每步间隔 aivaiSpeed ms，绝不同步死循环
+  function scheduleAivai() {
+    stopAivaiTimer();
+    if (!isAivai() || !aivaiRunning) return;
+    aivaiTimer = setTimeout(function () {
+      aivaiTimer = null;
+      if (!isAivai() || !aivaiRunning) return;
+      if (aivaiStep()) scheduleAivai();
+    }, aivaiSpeed);
+  }
+
+  function startAivai() {
+    if (!isAivai() || isOver()) { render(); return; }
+    aivaiRunning = true;
+    render();
+    scheduleAivai();
+  }
+
+  function pauseAivai() {
+    aivaiRunning = false;
+    stopAivaiTimer();
+    render();
+  }
+
+  function togglePlayPause() {
+    if (aivaiRunning) pauseAivai();
+    else startAivai();
+  }
+
+  // 单步：暂停时走一步；若正在自动对弈，先暂停再走一步
+  function singleStep() {
+    if (!isAivai() || isOver()) return;
+    aivaiRunning = false;
+    stopAivaiTimer();
+    aivaiStep();
+  }
+
+  function setAivaiSpeed(ms) {
+    aivaiSpeed = ms;
+    var btns = document.querySelectorAll('.speed-btn');
+    btns.forEach(function (btn) {
+      btn.classList.toggle('active', parseInt(btn.dataset.speed, 10) === ms);
+    });
+    if (aivaiRunning) scheduleAivai(); // 新速度从下一步起生效
+  }
+
+  // 模式相关界面显隐与文案
+  function applyModeUI() {
+    var aivai = isAivai();
+    document.getElementById('modeHumanBtn').classList.toggle('active', !aivai);
+    document.getElementById('modeAivaiBtn').classList.toggle('active', aivai);
+    document.getElementById('humanControls').classList.toggle('hidden', aivai);
+    document.getElementById('aivaiControls').classList.toggle('hidden', !aivai);
+    document.getElementById('hintHuman').classList.toggle('hidden', aivai);
+    document.getElementById('hintAivai').classList.toggle('hidden', !aivai);
+    document.getElementById('subtitle').textContent =
+      aivai ? '白黑双方电脑对弈 · 你来观战' : '你执白先行 · 电脑执黑';
+    document.getElementById('capWhiteLabel').textContent = aivai ? '白方吃掉：' : '你吃掉：';
+    document.getElementById('capBlackLabel').textContent = aivai ? '黑方吃掉：' : '电脑吃掉：';
+    document.title = aivai ? '国际象棋 · 电脑对电脑观战' : '国际象棋 · 单机打电脑';
+  }
+
+  function setMode(nextMode) {
+    if (nextMode === mode) return;
+    mode = nextMode;
+    applyModeUI();
+    newGame(isAivai()); // 切到观战立即自动开打；切回人机开新局等玩家落子
+  }
+
+  document.getElementById('modeHumanBtn').addEventListener('click', function () { setMode('human'); });
+  document.getElementById('modeAivaiBtn').addEventListener('click', function () { setMode('aivai'); });
+  document.getElementById('playPauseBtn').addEventListener('click', togglePlayPause);
+  document.getElementById('stepBtn').addEventListener('click', singleStep);
+  document.getElementById('aivaiRestartBtn').addEventListener('click', function () { newGame(true); });
+  document.querySelectorAll('.speed-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setAivaiSpeed(parseInt(btn.dataset.speed, 10));
+    });
+  });
+
+  document.getElementById('restartBtn').addEventListener('click', function () { newGame(false); });
+  document.getElementById('againBtn').addEventListener('click', function () { newGame(isAivai()); });
+  document.getElementById('undoBtn').addEventListener('click', undo);
+  document.getElementById('overUndoBtn').addEventListener('click', undo);
+
+  var easyBtn = document.getElementById('easyBtn');
+  var normalBtn = document.getElementById('normalBtn');
+  function setDifficulty(d) {
+    difficulty = d;
+    easyBtn.classList.toggle('active', d === 'easy');
+    normalBtn.classList.toggle('active', d === 'normal');
+    notice = d === 'easy' ? '已切换到简单难度（电脑想得浅一点）' : '已切换到普通难度';
+    render();
+  }
+  easyBtn.addEventListener('click', function () { setDifficulty('easy'); });
+  normalBtn.addEventListener('click', function () { setDifficulty('normal'); });
+
+  var promoButtons = promoOverlayEl.querySelectorAll('.promo-choice');
+  promoButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!pendingPromo) return;
+      var chosen = pendingPromo.filter(function (m) {
+        return m.promotion === btn.dataset.promo;
+      })[0] || pendingPromo[0];
+      pendingPromo = null;
+      promoOverlayEl.classList.remove('show');
+      playerMove(chosen);
+    });
+  });
+  document.getElementById('promoCancelBtn').addEventListener('click', function () {
+    pendingPromo = null;
+    promoOverlayEl.classList.remove('show');
+    notice = '已取消升变，重新选落点';
+    render();
+  });
+
+  applyModeUI();
+  newGame(isAivai()); // ?mode=aivai 直接进入观战并自动开始对弈
+})();
+</script>
+</body>
+</html>

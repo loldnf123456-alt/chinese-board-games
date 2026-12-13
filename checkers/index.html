@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>中国跳棋 · 单机打电脑</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #1d2b26; color: #f2ead8; min-height: 100vh;
+    -webkit-user-select: none; user-select: none;
+  }
+  .wrap { max-width: 540px; margin: 0 auto; padding: 14px 12px 28px; }
+  header { display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 26px; letter-spacing: 3px; color: #e8c877; flex: 1; text-align: center; }
+  .home-link {
+    color: #e8c877; text-decoration: none; font-size: 14px; white-space: nowrap;
+    border: 1px solid #3a5245; border-radius: 10px; padding: 8px 10px; background: #26382f;
+  }
+  .home-link:active { background: #2f463a; }
+  .spacer { width: 74px; }
+  .mode-switch {
+    margin-top: 12px; display: flex; gap: 0; background: #26382f;
+    border: 1px solid #3a5245; border-radius: 12px; padding: 4px;
+  }
+  .mode-switch button {
+    flex: 1; min-height: 42px; font-size: 16px; border: none; border-radius: 9px;
+    background: transparent; color: #b9c4bb; cursor: pointer; font-family: inherit;
+  }
+  .mode-switch button.active { background: #e8c877; color: #3a2c10; font-weight: bold; }
+  .hidden { display: none !important; }
+  #aivai-note {
+    margin-top: 10px; text-align: center; font-size: 13px; line-height: 1.6; color: #b9c4bb;
+  }
+  .speed-group {
+    flex: 2 1 150px; display: flex; align-items: center; gap: 6px;
+    border: 1px solid #3a5245; border-radius: 12px; background: #26382f; padding: 4px 8px;
+  }
+  .speed-group span { font-size: 14px; color: #b9c4bb; white-space: nowrap; }
+  .speed-group button {
+    flex: 1; min-width: 40px; min-height: 38px; font-size: 15px; border: none; border-radius: 9px;
+    background: transparent; color: #b9c4bb; cursor: pointer; font-family: inherit;
+  }
+  .speed-group button.active { background: #e8c877; color: #3a2c10; font-weight: bold; }
+  #btn-aivai-play { background: #8a5a1d; border-color: #b57e2e; color: #fff6e0; font-weight: bold; }
+  /* 观战模式多一行说明与两行控制条，整体收紧以适配手机竖屏一屏 */
+  body.aivai .wrap { padding-top: 10px; padding-bottom: 16px; }
+  body.aivai .mode-switch { margin-top: 9px; }
+  body.aivai .mode-switch button { min-height: 38px; }
+  body.aivai #status { margin-top: 8px; font-size: 15px; min-height: 22px; }
+  body.aivai #aivai-note { margin-top: 6px; font-size: 12.5px; line-height: 1.5; }
+  body.aivai .board-box { margin-top: 8px; max-width: 348px; margin-left: auto; margin-right: auto; }
+  body.aivai .controls { margin-top: 10px; gap: 8px; }
+  body.aivai .controls button { min-height: 42px; font-size: 15px; }
+  body.aivai .speed-group button { min-height: 34px; }
+  #status {
+    margin-top: 12px; text-align: center; font-size: 16px; min-height: 24px; color: #f2ead8;
+  }
+  #score {
+    margin-top: 4px; text-align: center; font-size: 13px; color: #b9c4bb;
+    display: flex; justify-content: center; gap: 16px; flex-wrap: wrap;
+  }
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }
+  .dot.red { background: radial-gradient(circle at 35% 30%, #ffb3a3, #d63a26 70%); }
+  .dot.blue { background: radial-gradient(circle at 35% 30%, #a9d4ff, #1f6fd6 70%); }
+  .board-box {
+    margin-top: 10px; background: #243830; border: 1px solid #3a5245; border-radius: 16px;
+    padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.35);
+  }
+  svg { display: block; width: 100%; height: auto; touch-action: manipulation; }
+  .dest { fill: rgba(94, 214, 130, .35); stroke: #5ed682; stroke-width: .045; animation: pulse 1s ease-in-out infinite; }
+  .dest-dot { fill: #5ed682; }
+  @keyframes pulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+  .hint-ring { fill: none; stroke: #ffd75e; stroke-width: .07; stroke-dasharray: .16 .1; }
+  .controls { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .controls button {
+    flex: 1 1 0; min-width: 72px; min-height: 46px; font-size: 16px; border-radius: 12px;
+    border: 1px solid #3a5245; background: #26382f; color: #f2ead8; cursor: pointer;
+    font-family: inherit;
+  }
+  .controls button:active { background: #2f463a; transform: scale(.98); }
+  #btn-end { background: #8a5a1d; border-color: #b57e2e; color: #fff6e0; font-weight: bold; }
+  #btn-end.inactive { background: #26382f; border-color: #3a5245; color: #8fa398; font-weight: normal; }
+  #rules {
+    display: none; margin-top: 14px; background: #26382f; border: 1px solid #3a5245;
+    border-radius: 12px; padding: 14px 16px; font-size: 14px; line-height: 1.8; color: #d8e2d4;
+  }
+  #rules.show { display: block; }
+  #overlay {
+    display: none; position: fixed; inset: 0; background: rgba(10, 18, 14, .72);
+    align-items: center; justify-content: center; z-index: 10; padding: 20px;
+  }
+  #overlay.show { display: flex; }
+  .dialog {
+    background: #26382f; border: 1px solid #e8c877; border-radius: 18px;
+    padding: 30px 28px; text-align: center; max-width: 360px; width: 100%;
+    box-shadow: 0 12px 40px rgba(0,0,0,.5);
+  }
+  .dialog h2 { font-size: 30px; color: #e8c877; letter-spacing: 2px; margin-bottom: 10px; }
+  .dialog p { color: #d8e2d4; font-size: 15px; line-height: 1.7; margin-bottom: 20px; }
+  .dialog .row { display: flex; gap: 10px; }
+  .dialog button, .dialog a {
+    flex: 1; min-height: 46px; font-size: 16px; border-radius: 12px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; text-decoration: none;
+    font-family: inherit;
+  }
+  .dialog button { border: none; background: #e8c877; color: #3a2c10; font-weight: bold; }
+  .dialog a { border: 1px solid #3a5245; background: #1d2b26; color: #f2ead8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="home-link" href="../index.html">‹ 主页</a>
+    <h1>中国跳棋</h1>
+    <div class="spacer"></div>
+  </header>
+
+  <div class="mode-switch" role="tablist" aria-label="对战模式">
+    <button id="mode-pve" type="button" class="active">人机对战</button>
+    <button id="mode-aivai" type="button">电脑对电脑</button>
+  </div>
+
+  <div id="status">轮到你了，点一颗红棋</div>
+  <div id="score"></div>
+  <div id="aivai-note" class="hidden">观战模式：红、蓝双方都由电脑自动走子（含连跳），先把全部 10 子送进对面营地者胜；<strong>最大 500 步未分胜负判和</strong>。</div>
+
+  <div class="board-box">
+    <svg id="board" viewBox="-6.9 -7.7 13.8 15.4" role="img" aria-label="中国跳棋棋盘"></svg>
+  </div>
+
+  <div class="controls" id="controls-pve">
+    <button id="btn-restart" type="button">重开</button>
+    <button id="btn-undo" type="button">悔棋</button>
+    <button id="btn-hint" type="button">提示</button>
+    <button id="btn-end" type="button" class="inactive">结束回合</button>
+    <button id="btn-rules" type="button">玩法</button>
+  </div>
+
+  <div class="controls hidden" id="controls-aivai">
+    <button id="btn-aivai-play" type="button">暂停</button>
+    <button id="btn-aivai-step" type="button">单步</button>
+    <button id="btn-aivai-restart" type="button">重开</button>
+    <div class="speed-group" aria-label="对弈速度">
+      <span>速度</span>
+      <button type="button" data-speed="1000">慢</button>
+      <button type="button" data-speed="500" class="active">中</button>
+      <button type="button" data-speed="150">快</button>
+    </div>
+    <button id="btn-rules-aivai" type="button">玩法</button>
+  </div>
+
+  <div id="rules">
+    你执红棋（下方营地），电脑执蓝棋（上方营地），各 10 子。<br>
+    点选一颗红棋，绿色圈是它能到的全部落点：<br>
+    · 向相邻空格移动一格；<br>
+    · 跳过相邻的任意棋子，落入它后面的空格，可以连续跳、方向可变，借力越远越好。<br>
+    连跳时可以随时点「结束回合」停下，也可以继续跳。<br>
+    先把全部 10 子送进对方营地（对面三角形）的一方获胜。<br>
+    「电脑对电脑」观战模式：红、蓝双方都由电脑自动走子（含连跳），可暂停、单步、三档调速、重开；最大 500 步未分胜负判和。
+  </div>
+</div>
+
+<div id="overlay">
+  <div class="dialog">
+    <h2 id="result-title">你赢了！</h2>
+    <p id="result-text"></p>
+    <div class="row">
+      <button id="btn-again" type="button">再来一局</button>
+      <a href="../index.html">返回主页</a>
+    </div>
+  </div>
+</div>
+
+<script src="logic.js"></script>
+<script>
+(function () {
+  'use strict';
+  var L = window.CheckersLogic;
+  var svg = document.getElementById('board');
+  var statusEl = document.getElementById('status');
+  var scoreEl = document.getElementById('score');
+  var btnEnd = document.getElementById('btn-end');
+
+  var state, selected, selectedMoves, chain, chainMoves, hintMove;
+  var undoStack, positionHistory, lastMove, busy;
+
+  // 模式：'pve' 人机对战 / 'aivai' 电脑对电脑观战
+  var MAX_STEPS = 500; // 观战防长局：走满 500 步未分胜负判和
+  var mode = 'pve';
+  var aivaiPlaying = false;   // 观战是否自动对弈中
+  var aivaiTimer = null;      // 下一步的 setTimeout 句柄
+  var aivaiSpeed = 500;       // 每步间隔（慢 1000 / 中 500 / 快 150 ms）
+  var drawByLimit = false;    // 是否因步数上限判和
+  var gameSeq = 0;            // 局次序号，重开/切模式后旧定时器回调失效
+
+  // 六个营地的三角形（尖端 + 底边两角，立方坐标）
+  var CAMP_TRIANGLES = [
+    { apex: '4,4,-8',  base: ['1,4,-5', '4,1,-5'],   fill: 'rgba(214,58,38,.20)' },   // 玩家（下）
+    { apex: '-4,-4,8', base: ['-1,-4,5', '-4,-1,5'], fill: 'rgba(31,111,214,.22)' },  // 电脑（上）
+    { apex: '8,-4,-4', base: ['5,-4,-1', '5,-1,-4'], fill: 'rgba(242,234,216,.05)' },
+    { apex: '-8,4,4',  base: ['-5,4,1', '-5,1,4'],    fill: 'rgba(242,234,216,.05)' },
+    { apex: '-4,8,-4', base: ['-4,5,-1', '-1,5,-4'], fill: 'rgba(242,234,216,.05)' },
+    { apex: '4,-8,4',  base: ['4,-5,1', '1,-5,4'],    fill: 'rgba(242,234,216,.05)' }
+  ];
+
+  function xy(k) { return L.cellToXY(k); }
+  function fmt(n) { return Math.round(n * 1000) / 1000; }
+
+  function campPolygon(t) {
+    var pts = [xy(t.apex), xy(t.base[0]), xy(t.base[1])];
+    var cx = (pts[0].x + pts[1].x + pts[2].x) / 3;
+    var cy = (pts[0].y + pts[1].y + pts[2].y) / 3;
+    return pts.map(function (p) {
+      return fmt(cx + (p.x - cx) * 1.42) + ',' + fmt(cy + (p.y - cy) * 1.42);
+    }).join(' ');
+  }
+
+  function render() {
+    var occ = L.occupancy(state);
+    var destSet = {};
+    var moves = chain ? chainMoves : selectedMoves;
+    if (moves) moves.forEach(function (m) { destSet[m.to] = m; });
+
+    var s = '';
+    s += '<defs>'
+      + '<radialGradient id="gRed" cx="35%" cy="30%" r="80%">'
+      + '<stop offset="0%" stop-color="#ffc4b3"/><stop offset="55%" stop-color="#e0482f"/><stop offset="100%" stop-color="#9c2413"/>'
+      + '</radialGradient>'
+      + '<radialGradient id="gBlue" cx="35%" cy="30%" r="80%">'
+      + '<stop offset="0%" stop-color="#bcdcff"/><stop offset="55%" stop-color="#2b7fe0"/><stop offset="100%" stop-color="#144a8a"/>'
+      + '</radialGradient></defs>';
+
+    // 营地底色
+    CAMP_TRIANGLES.forEach(function (t) {
+      s += '<polygon points="' + campPolygon(t) + '" fill="' + t.fill + '" stroke="rgba(232,200,119,.25)" stroke-width="0.03" stroke-linejoin="round"/>';
+    });
+
+    // 格点连线
+    var drawn = {};
+    L.BOARD_CELLS.forEach(function (cell) {
+      L.DIRECTIONS.forEach(function (d) {
+        var nk = L.keyOf(cell.a + d[0], cell.b + d[1], cell.c + d[2]);
+        if (!L.isOnBoard(nk)) return;
+        var id = cell.key < nk ? cell.key + '|' + nk : nk + '|' + cell.key;
+        if (drawn[id]) return;
+        drawn[id] = true;
+        var p1 = xy(cell.key), p2 = xy(nk);
+        s += '<line x1="' + fmt(p1.x) + '" y1="' + fmt(p1.y) + '" x2="' + fmt(p2.x) + '" y2="' + fmt(p2.y)
+           + '" stroke="rgba(242,234,216,.16)" stroke-width="0.035"/>';
+      });
+    });
+
+    // 上一步标记：出发点、连跳路径、落点
+    if (lastMove) {
+      var pathKeys = [lastMove.from].concat(lastMove.path && lastMove.path.length ? lastMove.path : [lastMove.to]);
+      if (pathKeys.length > 1) {
+        s += '<polyline points="' + pathKeys.map(function (k) {
+          var p = xy(k); return fmt(p.x) + ',' + fmt(p.y);
+        }).join(' ') + '" fill="none" stroke="#ffd75e" stroke-width="0.07" stroke-dasharray="0.18 0.1" opacity="0.9" stroke-linecap="round" stroke-linejoin="round"/>';
+        pathKeys.slice(1, -1).forEach(function (k) { // 连跳中间落点
+          var p = xy(k);
+          s += '<circle cx="' + fmt(p.x) + '" cy="' + fmt(p.y) + '" r="0.16" fill="none" stroke="#ffd75e" stroke-width="0.05" opacity="0.9"/>';
+        });
+      }
+      [lastMove.from, lastMove.to].forEach(function (k) {
+        var p = xy(k);
+        s += '<circle cx="' + fmt(p.x) + '" cy="' + fmt(p.y) + '" r="0.47" fill="none" stroke="#e8c877" stroke-width="0.05" opacity="0.85"/>';
+      });
+    }
+
+    // 格点（小洞）
+    L.BOARD_CELLS.forEach(function (cell) {
+      var p = xy(cell.key);
+      var camp = L.campOf(cell.key);
+      var stroke = camp === 'player' ? 'rgba(255,150,130,.8)'
+                 : camp === 'ai' ? 'rgba(140,190,255,.8)' : 'rgba(242,234,216,.45)';
+      s += '<circle cx="' + fmt(p.x) + '" cy="' + fmt(p.y) + '" r="0.15" fill="#17241e" stroke="' + stroke + '" stroke-width="0.035"/>';
+    });
+
+    // 可达落点高亮
+    if (moves) {
+      moves.forEach(function (m) {
+        var p = xy(m.to);
+        s += '<circle class="dest" cx="' + fmt(p.x) + '" cy="' + fmt(p.y) + '" r="0.32"/>'
+           + '<circle class="dest-dot" cx="' + fmt(p.x) + '" cy="' + fmt(p.y) + '" r="0.09"/>';
+      });
+    }
+    if (hintMove) {
+      var hp = xy(hintMove.to);
+      s += '<circle class="hint-ring" cx="' + fmt(hp.x) + '" cy="' + fmt(hp.y) + '" r="0.44"/>';
+    }
+
+    // 棋子
+    ['ai', 'player'].forEach(function (side) {
+      state.pieces[side].forEach(function (k) {
+        var p = xy(k);
+        var isSel = (chain && chain.current === k) || (!chain && selected === k);
+        s += '<circle cx="' + fmt(p.x) + '" cy="' + fmt(p.y + 0.045) + '" r="0.38" fill="rgba(0,0,0,.35)"/>';
+        s += '<circle cx="' + fmt(p.x) + '" cy="' + fmt(p.y) + '" r="0.38" fill="url(#'
+           + (side === 'player' ? 'gRed' : 'gBlue') + ')" stroke="'
+           + (isSel ? '#ffd75e' : 'rgba(0,0,0,.45)') + '" stroke-width="' + (isSel ? 0.075 : 0.035) + '"/>';
+        s += '<circle cx="' + fmt(p.x - 0.12) + '" cy="' + fmt(p.y - 0.13) + '" r="0.1" fill="rgba(255,255,255,.55)"/>';
+      });
+    });
+
+    // 点击热区（最上层）
+    L.BOARD_CELLS.forEach(function (cell) {
+      var p = xy(cell.key);
+      s += '<circle data-key="' + cell.key + '" cx="' + fmt(p.x) + '" cy="' + fmt(p.y)
+         + '" r="0.49" fill="transparent" style="cursor:pointer"/>';
+    });
+
+    svg.innerHTML = s;
+
+    if (mode === 'aivai') {
+      var turnText = (state.winner || drawByLimit) ? '对局结束'
+        : '当前轮到' + (state.turn === 'player' ? '红方' : '蓝方');
+      scoreEl.innerHTML =
+        '<span><span class="dot red"></span>红方 进营 ' + L.countInTarget(state, 'player') + ' / 10</span>'
+        + '<span><span class="dot blue"></span>蓝方 进营 ' + L.countInTarget(state, 'ai') + ' / 10</span>'
+        + '<span>' + turnText + '</span>'
+        + '<span>已走 ' + state.moveCount + ' 步（上限 ' + MAX_STEPS + ' 步）</span>';
+    } else {
+      scoreEl.innerHTML =
+        '<span><span class="dot red"></span>你 进营 ' + L.countInTarget(state, 'player') + ' / 10</span>'
+        + '<span><span class="dot blue"></span>电脑 进营 ' + L.countInTarget(state, 'ai') + ' / 10</span>'
+        + '<span>第 ' + (Math.floor(state.moveCount / 2) + 1) + ' 回合</span>';
+    }
+    btnEnd.className = chain ? '' : 'inactive';
+  }
+
+  function setStatus(text) { statusEl.textContent = text; }
+
+  function sideName(side) { return side === 'player' ? '红方' : '蓝方'; }
+
+  function updatePlayBtn() {
+    var btn = document.getElementById('btn-aivai-play');
+    if (state && (state.winner || drawByLimit)) btn.textContent = '再来一局';
+    else btn.textContent = aivaiPlaying ? '暂停' : (state && state.moveCount > 0 ? '继续' : '开始');
+  }
+
+  function clearAivaiTimer() {
+    if (aivaiTimer !== null) { clearTimeout(aivaiTimer); aivaiTimer = null; }
+  }
+
+  function reset() {
+    gameSeq++;
+    clearAivaiTimer();
+    aivaiPlaying = false;
+    drawByLimit = false;
+    state = L.createInitialState();
+    selected = null; selectedMoves = null;
+    chain = null; chainMoves = null; hintMove = null;
+    undoStack = []; positionHistory = [L.boardHash(state)];
+    lastMove = null; busy = false;
+    document.getElementById('overlay').className = '';
+    setStatus(mode === 'aivai' ? '电脑对电脑：点「开始」观战，红方先行' : '轮到你了，点一颗红棋');
+    updatePlayBtn();
+    render();
+  }
+
+  function showResult() {
+    var title, text, status;
+    if (mode === 'aivai') {
+      if (drawByLimit) {
+        title = '和棋';
+        status = '和棋（步数上限）';
+        text = '已走满 ' + MAX_STEPS + ' 步仍未分胜负，按步数上限判和。'
+          + '红方进营 ' + L.countInTarget(state, 'player') + ' 子，蓝方进营 '
+          + L.countInTarget(state, 'ai') + ' 子。';
+      } else {
+        title = sideName(state.winner) + '获胜！';
+        status = title;
+        text = sideName(state.winner) + '的 10 颗棋子全部进入对面营地。'
+          + '本局共走 ' + state.moveCount + ' 步，红方进营 '
+          + L.countInTarget(state, 'player') + ' 子，蓝方进营 ' + L.countInTarget(state, 'ai') + ' 子。';
+      }
+    } else {
+      var playerWon = state.winner === 'player';
+      title = playerWon ? '你赢了！' : '电脑获胜';
+      status = title;
+      text = (playerWon ? '10 颗红棋全部进入对方营地，漂亮！' : '电脑的 10 颗蓝棋先进入了你的营地，再接再厉。')
+        + '本局共 ' + (Math.floor(state.moveCount / 2) + 1) + ' 回合，你进营 '
+        + L.countInTarget(state, 'player') + ' 子，电脑进营 ' + L.countInTarget(state, 'ai') + ' 子。';
+    }
+    document.getElementById('result-title').textContent = title;
+    document.getElementById('result-text').textContent = text;
+    document.getElementById('overlay').className = 'show';
+    setStatus(status);
+    updatePlayBtn();
+  }
+
+  // 沿路径逐段挪子（连跳动画），完成后回调；segDelay 可选（观战调速用）
+  function animatePath(side, from, path, done, segDelay) {
+    busy = true;
+    var seq = gameSeq;
+    var current = from;
+    var i = 0;
+    function step() {
+      if (seq !== gameSeq) return; // 已重开/切模式，旧动画作废
+      if (i >= path.length) { busy = false; done(); return; }
+      state = L.applyPartialMove(state, side, current, path[i]);
+      current = path[i];
+      i++;
+      render();
+      setTimeout(step, segDelay != null ? segDelay : (path.length > 1 ? 260 : 120));
+    }
+    step();
+  }
+
+  function finishPlayerTurn(moveFrom, moveTo) {
+    var path = chain ? chain.visited.slice(1) : [moveTo];
+    chain = null; chainMoves = null;
+    selected = null; selectedMoves = null; hintMove = null;
+    state.moveCount++;
+    lastMove = { from: moveFrom, to: moveTo, side: 'player', path: path };
+    state.winner = L.checkWinner(state);
+    if (state.winner) { render(); showResult(); return; }
+    state.turn = 'ai';
+    positionHistory.push(L.boardHash(state));
+    setStatus('电脑思考中…');
+    render();
+    var seq = gameSeq;
+    setTimeout(function () { if (seq === gameSeq && mode === 'pve') aiTurn(); }, 420);
+  }
+
+  function aiTurn() {
+    if (state.winner) return;
+    var move = L.chooseAiMove(state, 'ai', { history: positionHistory.slice(-40) });
+    if (!move) { // 理论上不会发生：无路可走则跳过
+      state.turn = 'player';
+      setStatus('电脑无路可走，轮到你了');
+      render();
+      return;
+    }
+    animatePath('ai', move.from, move.path, function () {
+      state.moveCount++;
+      lastMove = { from: move.from, to: move.to, side: 'ai', path: move.path };
+      state.winner = L.checkWinner(state);
+      if (state.winner) { render(); showResult(); return; }
+      state.turn = 'player';
+      positionHistory.push(L.boardHash(state));
+      setStatus(move.type === 'jump' && move.jumps > 1
+        ? '电脑连跳了 ' + move.jumps + ' 下，轮到你了'
+        : '轮到你了，点一颗红棋');
+      render();
+    });
+  }
+
+  /* ---- 电脑对电脑观战：双方复用现有 AI（chooseAiMove），setTimeout 分步调度 ---- */
+
+  function aivaiFinished() { return !!(state.winner || drawByLimit); }
+
+  function scheduleAivai(delay) {
+    clearAivaiTimer();
+    var seq = gameSeq;
+    aivaiTimer = setTimeout(function () {
+      aivaiTimer = null;
+      if (seq !== gameSeq || mode !== 'aivai' || !aivaiPlaying) return;
+      doAivaiStep();
+    }, delay);
+  }
+
+  function startAivai() {
+    if (aivaiFinished()) { reset(); }
+    aivaiPlaying = true;
+    updatePlayBtn();
+    setStatus('观战中：轮到' + sideName(state.turn) + '走棋，已走 ' + state.moveCount + ' 步');
+    render();
+    if (!busy) scheduleAivai(Math.min(aivaiSpeed, 350));
+  }
+
+  function pauseAivai() {
+    aivaiPlaying = false;
+    clearAivaiTimer();
+    updatePlayBtn();
+    setStatus(busy
+      ? '本步走完后暂停…'
+      : '已暂停：轮到' + sideName(state.turn) + '，已走 ' + state.moveCount + ' 步（可点「单步」走一步）');
+    render();
+  }
+
+  // 走完一步后的收尾：判胜 / 500 步判和 / 换边并按速度调度下一步
+  function afterAivaiMove(side, startedAt) {
+    state.moveCount++;
+    state.winner = L.checkWinner(state);
+    if (!state.winner && state.moveCount >= MAX_STEPS) drawByLimit = true;
+    if (aivaiFinished()) {
+      aivaiPlaying = false;
+      clearAivaiTimer();
+      render();
+      showResult();
+      return;
+    }
+    state.turn = L.OPPONENT[side];
+    positionHistory.push(L.boardHash(state));
+    if (aivaiPlaying) {
+      setStatus('观战中：轮到' + sideName(state.turn) + '走棋，已走 ' + state.moveCount + ' 步');
+      render();
+      // 以本步开始时刻为基准补齐间隔，使每步间隔约等于所选速度
+      var remain = aivaiSpeed - (Date.now() - startedAt);
+      scheduleAivai(Math.max(0, remain));
+    } else {
+      setStatus('已暂停：轮到' + sideName(state.turn) + '，已走 ' + state.moveCount + ' 步（可点「单步」走一步）');
+      updatePlayBtn();
+      render();
+    }
+  }
+
+  function doAivaiStep() {
+    if (mode !== 'aivai' || busy || aivaiFinished()) return;
+    var side = state.turn;
+    var move = L.chooseAiMove(state, side, { history: positionHistory.slice(-40) });
+    var startedAt = Date.now();
+    if (!move) { // 理论上极少发生：无路可走则跳过一手，步数照计，避免死循环
+      lastMove = null;
+      setStatus(sideName(side) + '无路可走，跳过一手');
+      afterAivaiMove(side, startedAt);
+      return;
+    }
+    setStatus((aivaiPlaying ? '观战中：' : '单步：') + sideName(side) + '走棋'
+      + (move.type === 'jump' && move.jumps > 1 ? '（连跳 ' + move.jumps + ' 下）' : '')
+      + '，已走 ' + state.moveCount + ' 步');
+    var segDelay = aivaiSpeed >= 1000 ? 200 : (aivaiSpeed >= 500 ? 100 : 30);
+    animatePath(side, move.from, move.path, function () {
+      lastMove = { from: move.from, to: move.to, side: side, path: move.path };
+      afterAivaiMove(side, startedAt);
+    }, segDelay);
+  }
+
+  function setMode(nextMode, autoStart) {
+    mode = nextMode;
+    document.body.className = mode === 'aivai' ? 'aivai' : '';
+    document.getElementById('mode-pve').className = mode === 'pve' ? 'active' : '';
+    document.getElementById('mode-aivai').className = mode === 'aivai' ? 'active' : '';
+    document.getElementById('controls-pve').className = mode === 'pve' ? 'controls' : 'controls hidden';
+    document.getElementById('controls-aivai').className = mode === 'aivai' ? 'controls' : 'controls hidden';
+    document.getElementById('aivai-note').className = mode === 'aivai' ? '' : 'hidden';
+    reset();
+    if (mode === 'aivai' && autoStart) startAivai();
+  }
+
+  function onCellClick(k) {
+    if (mode !== 'pve' || busy || state.winner || state.turn !== 'player') return;
+    hintMove = null;
+
+    if (chain) {
+      if (k === chain.current) { // 点棋子本身 = 确认停下
+        finishPlayerTurn(chain.origin, chain.current);
+        return;
+      }
+      var cont = null;
+      chainMoves.forEach(function (m) { if (m.to === k) cont = m; });
+      if (!cont) {
+        setStatus('连跳中：点绿色落点继续跳，或点「结束回合」停下');
+        render();
+        return;
+      }
+      var from = chain.current;
+      chain.visited = chain.visited.concat(cont.path);
+      animatePath('player', from, cont.path, function () {
+        chain.current = cont.to;
+        continueChainOrFinish();
+      });
+      return;
+    }
+
+    if (state.pieces.player.indexOf(k) >= 0) {
+      selected = k;
+      selectedMoves = L.getMovesForPiece(state, 'player', k);
+      setStatus(selectedMoves.length
+        ? '已选红棋，点绿色落点移动（共 ' + selectedMoves.length + ' 处可达）'
+        : '这颗棋暂时无路可走，换一颗试试');
+      render();
+      return;
+    }
+
+    if (selected) {
+      var move = null;
+      selectedMoves.forEach(function (m) { if (m.to === k) move = m; });
+      if (move) {
+        undoStack.push({ state: L.cloneState(state), lastMove: lastMove });
+        var origin = selected;
+        selected = null; selectedMoves = null;
+        animatePath('player', origin, move.path, function () {
+          if (move.type === 'step') {
+            finishPlayerTurn(origin, move.to);
+          } else {
+            chain = { origin: origin, current: move.to, visited: [origin].concat(move.path) };
+            continueChainOrFinish();
+          }
+        });
+        return;
+      }
+      selected = null; selectedMoves = null;
+      setStatus('已取消选择，点一颗红棋');
+      render();
+    }
+  }
+
+  function continueChainOrFinish() {
+    if (L.isWin(state, 'player')) {
+      finishPlayerTurn(chain.origin, chain.current);
+      return;
+    }
+    chainMoves = L.getJumpContinuations(state, 'player', chain.current, chain.visited);
+    if (!chainMoves.length) {
+      finishPlayerTurn(chain.origin, chain.current);
+      return;
+    }
+    setStatus('连跳成功！可继续跳（绿色落点），或点「结束回合」停下');
+    render();
+  }
+
+  svg.addEventListener('click', function (e) {
+    var k = e.target && e.target.getAttribute && e.target.getAttribute('data-key');
+    if (k) onCellClick(k);
+  });
+
+  document.getElementById('btn-restart').addEventListener('click', function () {
+    if (busy) { setStatus('等这一步走完再重开'); return; }
+    reset();
+  });
+  document.getElementById('btn-again').addEventListener('click', function () {
+    reset();
+    if (mode === 'aivai') startAivai(); // 观战结算后一键再来一局并自动开打
+  });
+
+  document.getElementById('mode-pve').addEventListener('click', function () {
+    if (mode !== 'pve') setMode('pve', false);
+  });
+  document.getElementById('mode-aivai').addEventListener('click', function () {
+    if (mode !== 'aivai') setMode('aivai', true);
+  });
+
+  document.getElementById('btn-aivai-play').addEventListener('click', function () {
+    if (mode !== 'aivai') return;
+    if (aivaiFinished()) { reset(); startAivai(); return; }
+    if (aivaiPlaying) pauseAivai(); else startAivai();
+  });
+  document.getElementById('btn-aivai-step').addEventListener('click', function () {
+    if (mode !== 'aivai') return;
+    if (aivaiFinished()) { setStatus('本局已结束，点「重开」再来一局'); return; }
+    if (aivaiPlaying) { setStatus('自动对弈中，先点「暂停」再单步'); return; }
+    if (busy) { setStatus('等这一步走完'); return; }
+    doAivaiStep();
+  });
+  document.getElementById('btn-aivai-restart').addEventListener('click', function () {
+    if (mode !== 'aivai') return;
+    reset();
+    startAivai();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.speed-group button'), function (btn) {
+    btn.addEventListener('click', function () {
+      aivaiSpeed = parseInt(btn.getAttribute('data-speed'), 10);
+      Array.prototype.forEach.call(document.querySelectorAll('.speed-group button'), function (b) {
+        b.className = b === btn ? 'active' : '';
+      });
+      // 正在等下一步时按新速度重新计时；动画中则下一步自动生效
+      if (mode === 'aivai' && aivaiPlaying && !busy && !aivaiFinished()) scheduleAivai(aivaiSpeed);
+    });
+  });
+
+  document.getElementById('btn-undo').addEventListener('click', function () {
+    if (busy) { setStatus('等这一步走完再悔棋'); return; }
+    if (!undoStack.length) { setStatus('暂无可悔的棋，先走一步吧'); return; }
+    var snap = undoStack.pop();
+    state = snap.state;
+    lastMove = snap.lastMove;
+    selected = null; selectedMoves = null;
+    chain = null; chainMoves = null; hintMove = null;
+    positionHistory = [L.boardHash(state)];
+    document.getElementById('overlay').className = '';
+    setStatus('已悔棋，轮到你了，点一颗红棋');
+    render();
+  });
+
+  document.getElementById('btn-hint').addEventListener('click', function () {
+    if (busy || state.winner) { setStatus('现在不能提示'); return; }
+    if (chain) { setStatus('连跳中：能跳就继续跳，跳不动就结束回合'); return; }
+    if (state.turn !== 'player') { setStatus('等电脑走完再提示'); return; }
+    hintMove = L.chooseAiMove(state, 'player', { history: positionHistory.slice(-40) });
+    if (!hintMove) { setStatus('没有可走的棋了'); return; }
+    selected = hintMove.from;
+    selectedMoves = L.getMovesForPiece(state, 'player', hintMove.from);
+    setStatus('提示：走这颗红棋到金圈处' + (hintMove.jumps > 1 ? '（可连跳 ' + hintMove.jumps + ' 下）' : ''));
+    render();
+  });
+
+  btnEnd.addEventListener('click', function () {
+    if (busy) { setStatus('等这一步走完'); return; }
+    if (!chain) { setStatus('只有连跳中途才能结束回合，先跳一步吧'); return; }
+    finishPlayerTurn(chain.origin, chain.current);
+  });
+
+  function toggleRules() {
+    var el = document.getElementById('rules');
+    el.className = el.className === 'show' ? '' : 'show';
+  }
+  document.getElementById('btn-rules').addEventListener('click', toggleRules);
+  document.getElementById('btn-rules-aivai').addEventListener('click', toggleRules);
+
+  // ?mode=aivai 直接进入电脑对电脑观战并自动开始对弈
+  var initialMode = null;
+  try { initialMode = new URLSearchParams(window.location.search).get('mode'); } catch (e) { /* 忽略 */ }
+  if (initialMode === 'aivai') setMode('aivai', true);
+  else reset();
+})();
+</script>
+</body>
+</html>

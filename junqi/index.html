@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>陆战军棋 · 打电脑（暗棋）</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family:"PingFang SC","Microsoft YaHei",sans-serif; background:#2e4a2f; color:#fff; }
+  .wrap { max-width:520px; margin:0 auto; padding:10px 10px 24px; }
+  h1 { font-size:20px; margin:6px 0 2px; text-align:center; letter-spacing:2px; }
+  .sub { text-align:center; font-size:12px; color:#cfe3cf; margin-bottom:8px; }
+  .bar { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:8px 0; }
+  button, a.btn { background:#f5c542; color:#402e00; border:0; border-radius:8px; padding:9px 14px;
+    font-size:15px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-block; }
+  button:active, a.btn:active { transform:scale(.97); }
+  button.ghost, a.btn.ghost { background:#ffffff22; color:#fff; font-weight:400; }
+  button:disabled { opacity:.45; }
+  button.active { background:#f5c542; color:#402e00; font-weight:700; box-shadow:inset 0 0 0 2px #8a6a35; }
+  .modebar button { font-size:16px; padding:10px 18px; }
+  .speedlab { align-self:center; font-size:14px; color:#cfe3cf; }
+  #status { text-align:center; font-size:15px; min-height:22px; margin:4px 0; font-weight:700; }
+  #toast { text-align:center; font-size:14px; min-height:20px; color:#ffe9a8; margin:2px 0 6px; }
+  #board { display:grid; grid-template-columns:repeat(5,1fr); gap:3px; background:#d9b878;
+    padding:8px; border-radius:10px; border:3px solid #8a6a35; }
+  .cell { position:relative; aspect-ratio:1/0.82; background:#ecd9a8; border:1px solid #b08d4f;
+    border-radius:5px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  /* 观战模式棋盘压扁一点，手机竖屏首屏能看到控制条（人机模式保持原样） */
+  body.watch-mode .cell { aspect-ratio:1/0.62; }
+  body.watch-mode .piece { height:84%; }
+  .cell.rail { background:repeating-linear-gradient(0deg,#e2c98f 0 6px,#c9a961 6px 8px); }
+  .cell.camp { background:#f3e5bb; }
+  .cell.camp::before { content:""; position:absolute; width:72%; height:88%; border:2px solid #7a9a4d;
+    border-radius:50%; }
+  .cell.hq { background:#e8c9a0; }
+  .cell .tag { position:absolute; bottom:1px; right:3px; font-size:9px; color:#8a6a35; pointer-events:none; }
+  .cell.mountain { border-bottom:5px solid #6b4f22; }
+  .cell.sel { outline:3px solid #ff5722; outline-offset:-1px; }
+  .cell.hint::after { content:""; position:absolute; width:16px; height:16px; border-radius:50%;
+    background:#2e9e44cc; pointer-events:none; z-index:3; }
+  .cell.hint-cap { outline:3px solid #d32f2f; outline-offset:-1px; }
+  .cell.last { box-shadow:inset 0 0 0 3px #1976d288; }
+  .cell.last-from { box-shadow:inset 0 0 0 4px #ff9800; background:#ffe0b2; }
+  .cell.last-to { box-shadow:inset 0 0 0 4px #2e9e44; background:#c8e6c9; }
+  .piece { position:relative; z-index:2; width:88%; height:78%; border-radius:6px; display:flex;
+    align-items:center; justify-content:center; font-weight:800; font-size:clamp(13px,4.2vw,19px);
+    letter-spacing:1px; box-shadow:0 2px 3px #0006; pointer-events:none; }
+  .piece.red { background:linear-gradient(#e53935,#b71c1c); color:#fff; border:2px solid #7f0000; }
+  .piece.blue { background:linear-gradient(#1e5aa8,#123a6e); color:#cfe4ff; border:2px solid #0a2447; }
+  .piece.back { background:repeating-linear-gradient(45deg,#1e5aa8 0 6px,#174a8a 6px 12px); color:#9fc3ee; }
+  .piece.red.back { background:repeating-linear-gradient(45deg,#c62828 0 6px,#a51f1f 6px 12px); color:#ffcdd2; }
+  .piece.known { outline:2px dashed #ffd54f; }
+  .legend { font-size:12px; color:#d8ead8; text-align:center; margin-top:8px; line-height:1.7; }
+  #log { background:#00000033; border-radius:8px; padding:8px 12px; font-size:13px; height:96px;
+    overflow-y:auto; margin-top:8px; line-height:1.65; }
+  #log .combat { color:#ffe9a8; font-weight:700; }
+  details { margin-top:10px; font-size:13px; color:#e6f2e6; line-height:1.75; }
+  summary { cursor:pointer; font-weight:700; }
+  #overlay { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; z-index:10; }
+  #overlay .card { background:#fff; color:#222; border-radius:14px; padding:28px 34px; text-align:center; max-width:86vw; }
+  #overlay .big { font-size:30px; font-weight:900; margin-bottom:8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>陆 战 军 棋</h1>
+  <div class="sub" id="subTitle">单机打电脑 · 暗棋（电脑棋子背面朝你，交战才亮明）</div>
+  <div class="bar modebar">
+    <button id="btnModeHuman" class="active">👤 人机对战</button>
+    <button id="btnModeAi" class="ghost">🤖 电脑对电脑</button>
+  </div>
+  <div id="status">布阵阶段</div>
+  <div id="toast"></div>
+  <div id="board"></div>
+  <div class="bar" id="humanBar">
+    <button id="btnStart">✅ 确认布阵，开战</button>
+    <button id="btnRandom" class="ghost">🎲 重新随机布阵</button>
+    <button id="btnRestart" class="ghost">🔄 重开一局</button>
+    <a class="btn ghost" href="../index.html">🏠 返回主页</a>
+  </div>
+  <div id="watchControls" style="display:none">
+    <div class="bar">
+      <button id="btnPlayPause">⏸ 暂停</button>
+      <button id="btnStep" class="ghost">⏭ 单步</button>
+      <button id="btnReveal" class="ghost">👁 明棋（点切换暗棋）</button>
+      <button id="btnWatchRestart" class="ghost">🔄 重开</button>
+    </div>
+    <div class="bar">
+      <span class="speedlab">速度</span>
+      <button class="ghost speedBtn" data-speed="1200">慢</button>
+      <button class="ghost speedBtn active" data-speed="600">中</button>
+      <button class="ghost speedBtn" data-speed="200">快</button>
+      <a class="btn ghost" href="../index.html">🏠 返回主页</a>
+    </div>
+  </div>
+  <div class="legend" id="watchNote" style="display:none">
+    观战模式：<span style="color:#ff8a80;font-weight:700">红方电脑</span>（下）对<span style="color:#9fc3ee;font-weight:700">蓝方电脑</span>（上），双方自动随机合规布阵、AI 自动走子。<br>
+    明棋时双方军衔都可见；切到暗棋则双方都只显示棋背（红/蓝底色区分阵营）。橙框=刚走棋子的出发格，绿框=落点格。<br>
+    防长局：最多走 <b>1000 步</b>，未分胜负判和。
+  </div>
+  <div class="legend" id="legendHuman">
+    你是<span style="color:#ff8a80;font-weight:700">红方</span>（下方），电脑是蓝方（上方）。布阵时点两个红子可交换位置（须合规）。<br>
+    圆圈=行营（进营不可被吃，也不能直接攻击）· 条纹=铁路（工兵可任意转弯，其他子直行）· 大本营放军旗
+  </div>
+  <div class="legend"><span id="counts"></span></div>
+  <div id="log"></div>
+  <details>
+    <summary>规则速览</summary>
+    大小：司令&gt;军长&gt;师长&gt;旅长&gt;团长&gt;营长&gt;连长&gt;排长&gt;工兵，同级同归于尽。
+    炸弹碰任何子同归于尽；地雷只能工兵挖，其他子碰雷死；吃掉对方军旗获胜，对方无子可动也判负。
+    司令阵亡要亮出军旗位置。布阵限制：军旗在大本营、地雷在后两排、炸弹不在第一排、行营不布子。
+    中间山界只有左、中、右三列可通过。暗棋不设悔棋。
+    电脑对电脑观战：双方随机布阵后由 AI 自动对弈，可暂停、单步、调速，明棋/暗棋可切换；
+    最多走 1000 步，未分胜负判和。
+  </details>
+</div>
+<div id="overlay"><div class="card">
+  <div class="big" id="ovTitle"></div>
+  <div id="ovText" style="margin-bottom:16px"></div>
+  <button id="btnAgain">再来一局</button>
+  <a class="btn ghost" href="../index.html" style="color:#333;background:#eee">返回主页</a>
+</div></div>
+
+<script src="logic.js"></script>
+<script>
+(function () {
+  var J = window.Junqi;
+  var MAX_PLY = J.AI_VS_AI_MAX_PLY || 1000; // 观战防长局步数上限
+  var state = null, phase = 'setup', selected = null, hints = [], swapSel = null, busy = false;
+  var mode = 'human'; // 'human' 人机暗棋 | 'aivai' 电脑对电脑观战
+  var gameSeq = 0;    // 防模式切换/重开后旧 setTimeout 误走新局
+  var watch = { playing: false, timer: null, speed: 600, open: true, finished: false, draw: false };
+  var boardEl = document.getElementById('board');
+  var statusEl = document.getElementById('status');
+  var toastEl = document.getElementById('toast');
+  var logEl = document.getElementById('log');
+  var countsEl = document.getElementById('counts');
+
+  function name(p) { return J.TYPES[p.type].name; }
+  function sideName(side) { return side === 'red' ? '🔴红方' : '🔵蓝方'; }
+  function log(msg, isCombat) {
+    var d = document.createElement('div'); d.textContent = msg;
+    if (isCombat) d.className = 'combat';
+    logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
+  }
+  function toast(msg) { toastEl.textContent = msg; }
+
+  function newGame() {
+    gameSeq++;
+    state = J.createGame();
+    phase = 'setup'; selected = null; hints = []; swapSel = null; busy = false;
+    logEl.innerHTML = '';
+    document.getElementById('overlay').style.display = 'none';
+    document.getElementById('btnStart').style.display = '';
+    document.getElementById('btnRandom').style.display = '';
+    statusEl.textContent = '布阵阶段：点两个红子交换，或重新随机，确认后开战（你先行）';
+    toast('');
+    log('已随机布阵。军旗在大本营、地雷在后两排、炸弹不在第一排。');
+    render();
+  }
+
+  function render() {
+    var map = J.boardMap(state);
+    var hintMap = {};
+    hints.forEach(function (m) { hintMap[m.toRow + ',' + m.toCol] = m; });
+    boardEl.innerHTML = '';
+    for (var r = 0; r < 12; r++) {
+      for (var c = 0; c < 5; c++) {
+        var cell = document.createElement('div');
+        cell.className = 'cell' + (J.isRail(r, c) ? ' rail' : '') +
+          (J.isCamp(r, c) ? ' camp' : '') + (J.isHQ(r, c) ? ' hq' : '') +
+          (r === 5 ? ' mountain' : '');
+        cell.dataset.row = r; cell.dataset.col = c;
+        var hint = hintMap[r + ',' + c];
+        if (hint) cell.className += hint.capture ? ' hint-cap' : ' hint';
+        if (selected && selected.row === r && selected.col === c) cell.className += ' sel';
+        if (swapSel && swapSel.row === r && swapSel.col === c) cell.className += ' sel';
+        if (state.lastMove && phase === 'play') {
+          if (state.lastMove.fromRow === r && state.lastMove.fromCol === c) cell.className += ' last last-from';
+          if (state.lastMove.toRow === r && state.lastMove.toCol === c) cell.className += ' last last-to';
+        }
+        if (J.isHQ(r, c)) {
+          var tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = '大本营';
+          cell.appendChild(tag);
+        }
+        var p = map[r * 5 + c];
+        if (p) {
+          var el = document.createElement('div');
+          if (mode === 'aivai') {
+            // 观战：明棋双方军衔可见；暗棋双方都只显示棋背（底色分阵营）
+            if (watch.open) { el.className = 'piece ' + p.side; el.textContent = name(p); }
+            else { el.className = 'piece ' + p.side + ' back'; el.textContent = '军'; }
+          } else if (p.side === 'red') {
+            el.className = 'piece red'; el.textContent = name(p);
+          } else if (p.revealed) {
+            el.className = 'piece blue known'; el.textContent = name(p);
+          } else {
+            el.className = 'piece blue back'; el.textContent = '军';
+          }
+          cell.appendChild(el);
+        }
+        cell.addEventListener('click', onCell);
+        boardEl.appendChild(cell);
+      }
+    }
+    var redAlive = state.pieces.filter(function (p) { return p.alive && p.side === 'red'; }).length;
+    var blueAlive = state.pieces.filter(function (p) { return p.alive && p.side === 'blue'; }).length;
+    countsEl.textContent = '红方剩 ' + redAlive + ' 子 · 蓝方剩 ' + blueAlive + ' 子 · 已走 ' + state.ply + ' 步';
+  }
+
+  function onCell(e) {
+    if (mode === 'aivai') return; // 观战模式棋盘不可手动操作
+    if (busy || state.winner) return;
+    var r = +e.currentTarget.dataset.row, c = +e.currentTarget.dataset.col;
+    var map = J.boardMap(state);
+    var p = map[r * 5 + c];
+    if (phase === 'setup') {
+      if (!p || p.side !== 'red') { toast('布阵时只能点自己的红子交换'); return; }
+      if (!swapSel) { swapSel = p; toast('已选「' + name(p) + '」，再点另一个红子交换'); render(); return; }
+      if (swapSel.id === p.id) { swapSel = null; toast('已取消选择'); render(); return; }
+      var a = swapSel, b = p, tr = a.row, tc = a.col;
+      a.row = b.row; a.col = b.col; b.row = tr; b.col = tc;
+      var v = J.validateSetup(state.pieces.filter(function (x) { return x.side === 'red'; }), 'red');
+      if (!v.ok) {
+        b.row = a.row; b.col = a.col; a.row = tr; a.col = tc;
+        toast('交换不合规：' + v.errors[0]);
+      } else {
+        toast('已交换「' + name(a) + '」与「' + name(b) + '」');
+      }
+      swapSel = null; render(); return;
+    }
+    // 对战阶段
+    if (state.turn !== 'red') return;
+    var hint = hints.filter(function (m) { return m.toRow === r && m.toCol === c; })[0];
+    if (selected && hint) { doMove(hint); return; }
+    if (p && p.side === 'red') {
+      if (p.type === 'flag' || p.type === 'mine') { toast('「' + name(p) + '」不能移动'); return; }
+      selected = p;
+      hints = J.movesForPiece(state, p);
+      toast(hints.length ? '已选「' + name(p) + '」，点高亮位置移动/攻击' : '「' + name(p) + '」无处可走');
+      render(); return;
+    }
+    selected = null; hints = []; render();
+  }
+
+  function describe(ev) {
+    var who = ev.side === 'red' ? '你' : '电脑';
+    var a = name(ev.attacker);
+    if (!ev.defender) return who + '的' + a + ' 移动';
+    var d = name(ev.defender), res = ev.combat;
+    var head = who + '的' + a + ' 攻击 ' + (ev.side === 'red' ? '电脑' : '你') + '的' + d + '：';
+    if (res.flagCaptured) return head + '军旗被吃！';
+    if (res.attackerDies && res.defenderDies) return head + '同归于尽';
+    if (res.defenderDies) return head + a + ' 吃掉 ' + d;
+    return head + a + ' 阵亡，' + d + ' 存活';
+  }
+
+  function afterMove(ev) {
+    var msg = describe(ev);
+    log(msg); toast(msg);
+    if (ev.commanderDied) {
+      var sideName = ev.commanderDied === 'red' ? '你的' : '电脑的';
+      log('⚠ ' + sideName + '司令阵亡，军旗位置已亮出！');
+      toast(msg + '；' + sideName + '军旗已亮出');
+    }
+    selected = null; hints = [];
+    render();
+    if (state.winner) { gameOver(); return true; }
+    return false;
+  }
+
+  function doMove(move) {
+    var ev = J.applyMove(state, move);
+    if (!ev.ok) { toast('走法不合法：' + ev.error); return; }
+    if (afterMove(ev)) return;
+    statusEl.textContent = '电脑思考中…';
+    busy = true;
+    var seq = gameSeq;
+    setTimeout(function () {
+      if (seq !== gameSeq || mode !== 'human') return; // 已切模式/重开，旧回调作废
+      var m = J.aiChooseMove(state, 'blue');
+      busy = false;
+      if (!m) { render(); return; }
+      var ev2 = J.applyMove(state, m);
+      if (!ev2.ok) { toast('电脑走法异常：' + ev2.error); render(); return; }
+      if (afterMove(ev2)) return;
+      statusEl.textContent = '轮到你走（点红子，再点高亮位置）';
+    }, 450);
+  }
+
+  function gameOver() {
+    // 结算时亮出电脑全部棋子
+    state.pieces.forEach(function (p) { p.revealed = true; });
+    render();
+    var win = state.winner === 'red';
+    statusEl.textContent = win ? '🎉 你赢了！' : '电脑获胜';
+    document.getElementById('ovTitle').textContent = win ? '🎉 你赢了！' : '😖 电脑获胜';
+    document.getElementById('ovText').textContent =
+      (state.winReason === '吃掉军旗' ? (win ? '你吃掉了电脑的军旗。' : '你的军旗被吃掉了。')
+                                      : (win ? '电脑无子可动。' : '你无子可动。')) +
+      ' 共走 ' + state.ply + ' 步。';
+    document.getElementById('overlay').style.display = 'flex';
+    log('对局结束：' + (win ? '你获胜' : '电脑获胜') + '（' + state.winReason + '，共 ' + state.ply + ' 步）');
+  }
+
+  /* ---------- 电脑对电脑观战模式 ---------- */
+  function stopWatchTimer() {
+    if (watch.timer) { clearTimeout(watch.timer); watch.timer = null; }
+  }
+  function updateWatchUI() {
+    var pp = document.getElementById('btnPlayPause');
+    pp.textContent = watch.playing ? '⏸ 暂停' : '▶ 开始';
+    pp.disabled = watch.finished;
+    document.getElementById('btnStep').disabled = watch.playing || watch.finished;
+    document.getElementById('btnReveal').textContent =
+      watch.open ? '👁 明棋（点切换暗棋）' : '🙈 暗棋·双方棋背（点切换明棋）';
+    var btns = document.querySelectorAll('.speedBtn');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].className = 'ghost speedBtn' + (+btns[i].dataset.speed === watch.speed ? ' active' : '');
+    }
+  }
+  function watchStatus() {
+    if (watch.finished) return;
+    statusEl.textContent = (watch.playing ? '' : '⏸ 已暂停 · ') +
+      '轮到' + sideName(state.turn) + '电脑走 · 已走 ' + state.ply + ' / ' + MAX_PLY + ' 步';
+  }
+  function newWatchGame(autoplay) {
+    gameSeq++;
+    stopWatchTimer();
+    state = J.createGame(); // 双方自动随机合规布阵（复用现有布阵）
+    phase = 'play'; selected = null; hints = []; swapSel = null; busy = false;
+    watch.finished = false; watch.draw = false; watch.playing = false;
+    logEl.innerHTML = '';
+    document.getElementById('overlay').style.display = 'none';
+    toast('双方已随机布阵，' + sideName(state.turn) + '先行');
+    log('电脑对电脑开局：双方随机合规布阵，' + (watch.open ? '明棋观战' : '暗棋观战（双方棋背）') +
+        '，最多 ' + MAX_PLY + ' 步未分胜负判和。');
+    render(); watchStatus(); updateWatchUI();
+    if (autoplay) startWatch();
+  }
+  function startWatch() {
+    if (watch.finished || watch.playing) return;
+    watch.playing = true; updateWatchUI(); watchStatus(); scheduleWatch();
+  }
+  function pauseWatch() {
+    watch.playing = false; stopWatchTimer(); updateWatchUI(); watchStatus();
+  }
+  function scheduleWatch() {
+    stopWatchTimer();
+    if (!watch.playing || watch.finished) return;
+    var seq = gameSeq;
+    watch.timer = setTimeout(function () {
+      if (seq !== gameSeq || mode !== 'aivai' || !watch.playing) return;
+      watchStep();
+    }, watch.speed);
+  }
+  function describeWatch(ev) {
+    var head = '第' + state.ply + '步 ' + sideName(ev.side);
+    if (!ev.defender) {
+      return head + (watch.open ? ' ' + name(ev.attacker) : ' 棋子') + ' 移动';
+    }
+    var res = ev.combat;
+    if (!watch.open) { // 暗棋观战不泄露军衔，只报结果
+      if (res.flagCaptured) return head + ' 吃掉对方军旗！';
+      if (res.attackerDies && res.defenderDies) return head + ' 与对方棋子同归于尽';
+      if (res.defenderDies) return head + ' 吃掉对方一子';
+      return head + ' 一子阵亡';
+    }
+    var a = name(ev.attacker), d = name(ev.defender);
+    if (res.flagCaptured) return head + ' ' + a + ' 吃掉 ' + d + '，夺旗！';
+    if (res.attackerDies && res.defenderDies) return head + ' ' + a + ' 与 ' + d + ' 同归于尽';
+    if (res.defenderDies) return head + ' ' + a + ' 吃 ' + d;
+    return head + ' ' + a + ' 碰 ' + d + ' 阵亡';
+  }
+  function watchStep() {
+    if (mode !== 'aivai' || watch.finished || state.winner) return;
+    stopWatchTimer();
+    var move = J.aiChooseMove(state, state.turn);
+    if (!move) { // 本方无子可动判负（正常由 applyMove 提前判定，此为兜底）
+      state.winner = J.other(state.turn); state.winReason = '对方无子可动';
+      finishWatch(); return;
+    }
+    var ev = J.applyMove(state, move);
+    if (!ev.ok) {
+      pauseWatch(); toast('AI 走法异常：' + ev.error); log('AI 走法异常：' + ev.error); render(); return;
+    }
+    var msg = describeWatch(ev);
+    log(msg, !!ev.defender); toast(msg);
+    if (ev.commanderDied) log('⚠ ' + sideName(ev.commanderDied) + '司令阵亡，军旗位置已亮出！', true);
+    render();
+    if (state.winner) { finishWatch(); return; }
+    if (state.ply >= MAX_PLY) { watch.draw = true; finishWatch(); return; }
+    watchStatus(); updateWatchUI();
+    if (watch.playing) scheduleWatch();
+  }
+  function finishWatch() {
+    watch.finished = true; watch.playing = false; stopWatchTimer();
+    watch.open = true; // 结算亮出双方全部棋子方便复盘
+    render(); updateWatchUI();
+    var title, text;
+    if (watch.draw) {
+      title = '🤝 和棋';
+      text = '已走满 ' + MAX_PLY + ' 步仍未分胜负，按步数上限规则判和。';
+      statusEl.textContent = '🤝 和棋（' + MAX_PLY + ' 步上限判和）· 共走 ' + state.ply + ' 步';
+    } else {
+      title = sideName(state.winner) + '电脑获胜';
+      text = (state.winReason === '吃掉军旗' ? sideName(state.winner) + '吃掉了对方军旗。'
+                                              : '对方无子可动。') + ' 共走 ' + state.ply + ' 步。';
+      statusEl.textContent = '🏆 ' + title + '（' + state.winReason + '）· 共走 ' + state.ply + ' 步';
+    }
+    document.getElementById('ovTitle').textContent = title;
+    document.getElementById('ovText').textContent = text;
+    document.getElementById('overlay').style.display = 'flex';
+    log('对局结束：' + title + '（' + (watch.draw ? MAX_PLY + ' 步上限判和' : state.winReason) +
+        '，共 ' + state.ply + ' 步）', true);
+  }
+  function setMode(m) {
+    mode = m;
+    document.body.className = m === 'aivai' ? 'watch-mode' : '';
+    stopWatchTimer(); watch.playing = false;
+    var human = m === 'human';
+    document.getElementById('btnModeHuman').className = human ? 'active' : 'ghost';
+    document.getElementById('btnModeAi').className = human ? 'ghost' : 'active';
+    document.getElementById('subTitle').textContent = human
+      ? '单机打电脑 · 暗棋（电脑棋子背面朝你，交战才亮明）'
+      : '电脑对电脑 · 观战（双方 AI 自动对弈，默认明棋）';
+    document.title = human ? '陆战军棋 · 打电脑（暗棋）' : '陆战军棋 · 电脑对电脑观战';
+    document.getElementById('humanBar').style.display = human ? '' : 'none';
+    document.getElementById('watchControls').style.display = human ? 'none' : '';
+    document.getElementById('legendHuman').style.display = human ? '' : 'none';
+    document.getElementById('watchNote').style.display = human ? 'none' : '';
+    if (human) newGame(); else newWatchGame(true);
+  }
+
+  document.getElementById('btnModeHuman').addEventListener('click', function () {
+    if (mode !== 'human') setMode('human');
+  });
+  document.getElementById('btnModeAi').addEventListener('click', function () {
+    if (mode !== 'aivai') setMode('aivai');
+  });
+  document.getElementById('btnPlayPause').addEventListener('click', function () {
+    if (watch.playing) pauseWatch(); else startWatch();
+  });
+  document.getElementById('btnStep').addEventListener('click', function () {
+    if (watch.playing) pauseWatch();
+    watchStep();
+  });
+  document.getElementById('btnWatchRestart').addEventListener('click', function () {
+    newWatchGame(true); // 重新随机布阵并自动开打（保留速度与明暗设置）
+  });
+  document.getElementById('btnReveal').addEventListener('click', function () {
+    watch.open = !watch.open;
+    toast(watch.open ? '已切到明棋：双方军衔可见' : '已切到暗棋：双方只显示棋背');
+    updateWatchUI(); render();
+  });
+  var speedBtns = document.querySelectorAll('.speedBtn');
+  for (var si = 0; si < speedBtns.length; si++) {
+    speedBtns[si].addEventListener('click', function () {
+      watch.speed = +this.dataset.speed;
+      updateWatchUI();
+      if (watch.playing) scheduleWatch(); // 新速度立即生效
+    });
+  }
+
+  document.getElementById('btnStart').addEventListener('click', function () {
+    if (phase !== 'setup') return;
+    phase = 'play'; swapSel = null;
+    this.style.display = 'none';
+    document.getElementById('btnRandom').style.display = 'none';
+    statusEl.textContent = '开战！轮到你走（点红子，再点高亮位置）';
+    toast(''); log('开战，你先行。');
+    render();
+  });
+  document.getElementById('btnRandom').addEventListener('click', function () {
+    if (phase !== 'setup') { toast('已开战，重新布阵请点「重开一局」'); return; }
+    var reds = J.randomSetup('red');
+    state.pieces = state.pieces.filter(function (p) { return p.side === 'blue'; }).concat(reds);
+    swapSel = null; toast('已重新随机布阵'); log('重新随机布阵。'); render();
+  });
+  document.getElementById('btnRestart').addEventListener('click', newGame);
+  document.getElementById('btnAgain').addEventListener('click', function () {
+    if (mode === 'aivai') newWatchGame(true); else newGame();
+  });
+
+  // ?mode=aivai 直接进入电脑对电脑观战并自动开打（方便主页直达/截图）
+  if (/[?&]mode=aivai(&|$)/.test(location.search)) setMode('aivai');
+  else newGame();
+})();
+</script>
+</body>
+</html>

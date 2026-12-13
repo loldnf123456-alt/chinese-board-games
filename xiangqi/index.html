@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>中国象棋 · 打电脑</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    background: linear-gradient(160deg, #2b1d12, #4a2f1a 55%, #2b1d12);
+    color: #f5e9d3;
+    min-height: 100dvh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 14px 10px 22px;
+  }
+  h1 { font-size: 26px; letter-spacing: 6px; font-family: "STKaiti", "KaiTi", serif; }
+  .subtitle { font-size: 13px; color: #d8bd93; margin: 4px 0 10px; }
+  .status {
+    min-height: 34px; display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 600; padding: 5px 18px; border-radius: 999px;
+    background: rgba(0,0,0,.35); border: 1px solid rgba(216,189,147,.45);
+    margin-bottom: 10px; text-align: center; transition: background .2s;
+  }
+  .status.check { background: #8f1d1d; border-color: #ff8a7a; color: #fff; animation: pulse .7s ease-in-out 3; }
+  @keyframes pulse { 50% { transform: scale(1.06); } }
+
+  .board-wrap {
+    position: relative;
+    width: min(94vw, 520px, calc((100dvh - 335px) * 0.9));
+    min-width: 280px;
+    aspect-ratio: 9 / 10;
+    container-type: inline-size;
+    border-radius: 10px;
+    box-shadow: 0 14px 38px rgba(0,0,0,.55), inset 0 0 0 3px #8a5a2b;
+    background: linear-gradient(150deg, #f3ddae, #e9c98d 60%, #dfba77);
+    touch-action: manipulation;
+    user-select: none;
+  }
+  .board-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .layer { position: absolute; inset: 0; }
+
+  .piece {
+    position: absolute; width: 10.1%; aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "STKaiti", "KaiTi", "SimSun", serif; font-weight: 700;
+    font-size: clamp(19px, 7vw, 34px); font-size: 6.1cqw;
+    background: radial-gradient(circle at 35% 30%, #fff6dd, #f2dca6 70%, #e2c184);
+    cursor: pointer; padding: 0; line-height: 1;
+    box-shadow: 0 3px 6px rgba(60,35,5,.45);
+    transition: box-shadow .15s;
+  }
+  .piece::after {
+    content: ""; position: absolute; inset: 7%;
+    border-radius: 50%; border: 2px solid currentColor; opacity: .85;
+    pointer-events: none;
+  }
+  .piece.red   { color: #b3202a; border: 3px solid #b3202a; }
+  .piece.black { color: #26221e; border: 3px solid #26221e; }
+  .piece.selected { box-shadow: 0 0 0 4px #ffb300, 0 0 18px 4px rgba(255,179,0,.8); z-index: 5; }
+  .piece.in-check { box-shadow: 0 0 0 4px #e53935, 0 0 20px 6px rgba(229,57,53,.85); z-index: 5; }
+  .piece.capturable { box-shadow: 0 0 0 4px rgba(211,47,47,.9), 0 3px 6px rgba(60,35,5,.45); }
+
+  .hint-dot {
+    position: absolute; width: 3.4%; aspect-ratio: 1; border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(46,125,50,.75); border: 2px solid rgba(255,255,255,.85);
+    pointer-events: none; z-index: 3;
+  }
+  .last-mark {
+    position: absolute; width: 11.4%; aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    border: 3px dashed rgba(21,101,192,.9); border-radius: 8px;
+    pointer-events: none; z-index: 2;
+  }
+  .last-mark.to {
+    border: 3px solid rgba(230,81,0,.95);
+    background: rgba(255,167,38,.22);
+  }
+
+  .captured { width: min(94vw, 520px); font-size: 13px; color: #d8bd93; margin-top: 8px; min-height: 18px; }
+  .captured b { font-family: "STKaiti", "KaiTi", serif; font-size: 15px; }
+  .captured .r { color: #ff9d94; } .captured .b { color: #cfc8bd; }
+
+  .controls { display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
+  .btn {
+    font-size: 16px; font-weight: 600; padding: 11px 24px; border-radius: 999px;
+    border: 1px solid rgba(216,189,147,.6); cursor: pointer; text-decoration: none;
+    background: rgba(0,0,0,.35); color: #f5e9d3; display: inline-block;
+  }
+  .btn:active { transform: scale(.96); background: rgba(255,179,0,.35); }
+  .btn.primary { background: #b3202a; border-color: #e57373; color: #fff; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.small { font-size: 15px; padding: 9px 16px; }
+  [hidden] { display: none !important; }
+
+  .mode-switch {
+    display: flex; gap: 0; margin-bottom: 10px; border-radius: 999px; overflow: hidden;
+    border: 1px solid rgba(216,189,147,.6); background: rgba(0,0,0,.35);
+  }
+  .mode-btn {
+    font-size: 16px; font-weight: 600; padding: 9px 22px; border: 0; cursor: pointer;
+    background: transparent; color: #d8bd93;
+  }
+  .mode-btn.active { background: #b3202a; color: #fff; }
+  .speed-group { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: #d8bd93; }
+  #aivaiControls { gap: 9px; width: min(96vw, 520px); }
+  #aivaiControls .btn { padding: 10px 16px; font-size: 15px; }
+  #aivaiControls .speed-btn { padding: 8px 12px; }
+  .speed-btn.active { background: rgba(255,179,0,.45); color: #fff; border-color: #ffb300; }
+  .rule-note {
+    width: min(94vw, 520px); font-size: 13px; color: #d8bd93; text-align: center;
+    margin-top: 8px; line-height: 1.5;
+  }
+
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.62);
+    display: none; align-items: center; justify-content: center; z-index: 50; padding: 20px;
+  }
+  .overlay.show { display: flex; }
+  .dialog {
+    background: linear-gradient(160deg, #fff6dd, #f0d9a8); color: #4a2f1a;
+    border-radius: 18px; padding: 34px 30px; text-align: center; max-width: 360px; width: 100%;
+    box-shadow: 0 20px 50px rgba(0,0,0,.6); border: 3px solid #8a5a2b;
+  }
+  .dialog .big { font-size: 44px; font-family: "STKaiti", "KaiTi", serif; font-weight: 700; letter-spacing: 4px; }
+  .dialog .desc { margin: 10px 0 22px; font-size: 15px; color: #7a5a33; }
+  .dialog .controls { margin-top: 0; }
+  .dialog .btn { background: #fff; color: #4a2f1a; border-color: #c9a86a; }
+  .dialog .btn.primary { background: #b3202a; color: #fff; border-color: #b3202a; }
+</style>
+</head>
+<body>
+  <h1>中国象棋</h1>
+  <div class="subtitle" id="subtitle">你执红先行 · 电脑执黑</div>
+  <div class="mode-switch" role="tablist" aria-label="对战模式">
+    <button class="mode-btn active" id="modeHumanBtn" type="button">人机对战</button>
+    <button class="mode-btn" id="modeAivaiBtn" type="button">电脑对电脑</button>
+  </div>
+  <div class="status" id="status">轮到你走（红方）</div>
+
+  <div class="board-wrap" id="boardWrap">
+    <svg id="boardSvg" viewBox="0 0 900 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="layer" id="markLayer"></div>
+    <div class="layer" id="pieceLayer"></div>
+  </div>
+
+  <div class="captured" id="captured"></div>
+
+  <div class="rule-note" id="aivaiRule" hidden>观战规则：红黑双方均由电脑自动走子；走满 300 步（半步计）仍未分胜负，判和。蓝框为出发格，橙框为落点格。</div>
+
+  <div class="controls" id="humanControls">
+    <button class="btn primary" id="restartBtn" type="button">重新开始</button>
+    <button class="btn" id="undoBtn" type="button">悔棋</button>
+    <a class="btn" href="../index.html">返回主页</a>
+  </div>
+
+  <div class="controls" id="aivaiControls" hidden>
+    <button class="btn primary" id="playPauseBtn" type="button">暂停</button>
+    <button class="btn" id="stepBtn" type="button">单步</button>
+    <span class="speed-group">速度
+      <button class="btn small speed-btn" type="button" data-speed="1200">慢</button>
+      <button class="btn small speed-btn active" type="button" data-speed="600">中</button>
+      <button class="btn small speed-btn" type="button" data-speed="200">快</button>
+    </span>
+    <button class="btn" id="aivaiRestartBtn" type="button">重开</button>
+    <a class="btn" href="../index.html">返回主页</a>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="dialog">
+      <div class="big" id="resultTitle">你赢了</div>
+      <div class="desc" id="resultDesc"></div>
+      <div class="controls">
+        <button class="btn primary" id="againBtn" type="button">再来一局</button>
+        <a class="btn" href="../index.html">返回主页</a>
+      </div>
+    </div>
+  </div>
+
+<script src="logic.js"></script>
+<script>
+(function () {
+  'use strict';
+  var X = window.Xiangqi;
+  var CHARS = {
+    r: { K: '帅', A: '仕', B: '相', N: '马', R: '车', C: '炮', P: '兵' },
+    b: { K: '将', A: '士', B: '象', N: '马', R: '车', C: '炮', P: '卒' }
+  };
+
+  var boardWrap = document.getElementById('boardWrap');
+  var markLayer = document.getElementById('markLayer');
+  var pieceLayer = document.getElementById('pieceLayer');
+  var statusEl = document.getElementById('status');
+  var capturedEl = document.getElementById('captured');
+  var overlay = document.getElementById('overlay');
+
+  var board, turn, selected, selectedMoves, history, lastMove, gameOver, aiTimer, thinking;
+  var MAX_PLIES = 300; // 观战模式步数上限（半步计），走满未分胜负判和
+  var mode = 'human';  // 'human' 人机对战 / 'aivai' 电脑对电脑观战
+  var playing = false; // 观战是否正在自动对弈
+  var speedMs = 600;   // 观战每步间隔：慢 1200 / 中 600 / 快 200
+
+  function px(x) { return (50 + x * 100) / 900 * 100; }   // % of width
+  function py(y) { return (50 + y * 100) / 1000 * 100; }  // % of height
+
+  /* ---------- 画棋盘线 ---------- */
+  function drawBoard() {
+    var s = '';
+    var line = function (x1, y1, x2, y2, w) {
+      s += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 +
+           '" stroke="#7a4a21" stroke-width="' + (w || 3) + '"/>';
+    };
+    var X0 = function (x) { return 50 + x * 100; };
+    var Y0 = function (y) { return 50 + y * 100; };
+    // 外框
+    s += '<rect x="50" y="50" width="800" height="900" fill="none" stroke="#7a4a21" stroke-width="6"/>';
+    // 横线
+    for (var y = 0; y < 10; y++) line(50, Y0(y), 850, Y0(y));
+    // 竖线（中间断于河界，边线不断）
+    for (var x = 0; x < 9; x++) {
+      if (x === 0 || x === 8) line(X0(x), 50, X0(x), 950);
+      else { line(X0(x), 50, X0(x), 450); line(X0(x), 550, X0(x), 950); }
+    }
+    // 九宫斜线
+    line(X0(3), Y0(0), X0(5), Y0(2)); line(X0(5), Y0(0), X0(3), Y0(2));
+    line(X0(3), Y0(7), X0(5), Y0(9)); line(X0(5), Y0(7), X0(3), Y0(9));
+    // 炮位 / 兵位标记
+    var marks = [[1,2],[7,2],[1,7],[7,7],
+                 [0,3],[2,3],[4,3],[6,3],[8,3],
+                 [0,6],[2,6],[4,6],[6,6],[8,6]];
+    marks.forEach(function (m) {
+      var cx = X0(m[0]), cy = Y0(m[1]), g = 10, l = 24;
+      [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function (d) {
+        if (m[0] === 0 && d[0] < 0) return;
+        if (m[0] === 8 && d[0] > 0) return;
+        var sx = cx + d[0] * g, sy = cy + d[1] * g;
+        s += '<path d="M ' + (sx + d[0] * l) + ' ' + sy + ' L ' + sx + ' ' + sy +
+             ' L ' + sx + ' ' + (sy + d[1] * l) +
+             '" fill="none" stroke="#7a4a21" stroke-width="3"/>';
+      });
+    });
+    // 河界文字
+    s += '<text x="245" y="522" font-size="58" text-anchor="middle" fill="#7a4a21" ' +
+         'font-family="STKaiti,KaiTi,serif" letter-spacing="26">楚河</text>';
+    s += '<text x="655" y="522" font-size="58" text-anchor="middle" fill="#7a4a21" ' +
+         'font-family="STKaiti,KaiTi,serif" letter-spacing="26">漢界</text>';
+    document.getElementById('boardSvg').innerHTML = s;
+  }
+
+  /* ---------- 渲染 ---------- */
+  function setStatus(text, isCheck) {
+    statusEl.textContent = text;
+    statusEl.className = 'status' + (isCheck ? ' check' : '');
+  }
+
+  function render() {
+    markLayer.innerHTML = '';
+    pieceLayer.innerHTML = '';
+
+    if (lastMove) {
+      [['from', lastMove.from], ['to', lastMove.to]].forEach(function (pair) {
+        var p = pair[1];
+        var d = document.createElement('div');
+        d.className = 'last-mark ' + pair[0];
+        d.style.left = px(p.x) + '%';
+        d.style.top = py(p.y) + '%';
+        markLayer.appendChild(d);
+      });
+    }
+    var captureTargets = {};
+    selectedMoves.forEach(function (m) {
+      if (m.captured) { captureTargets[m.to.x + ',' + m.to.y] = true; return; }
+      var dot = document.createElement('div');
+      dot.className = 'hint-dot';
+      dot.style.left = px(m.to.x) + '%';
+      dot.style.top = py(m.to.y) + '%';
+      markLayer.appendChild(dot);
+    });
+
+    var sideInCheck = !gameOver && X.isInCheck(board, turn);
+    for (var y = 0; y < 10; y++) {
+      for (var x = 0; x < 9; x++) {
+        var piece = board[y][x];
+        if (!piece) continue;
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'piece ' + (piece[0] === 'r' ? 'red' : 'black');
+        if (selected && selected.x === x && selected.y === y) btn.className += ' selected';
+        if (captureTargets[x + ',' + y]) btn.className += ' capturable';
+        if (sideInCheck && piece === turn + 'K') btn.className += ' in-check';
+        btn.textContent = CHARS[piece[0]][piece[1]];
+        btn.style.left = px(x) + '%';
+        btn.style.top = py(y) + '%';
+        btn.setAttribute('aria-label', (piece[0] === 'r' ? '红' : '黑') + CHARS[piece[0]][piece[1]]);
+        (function (cx, cy) {
+          btn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            onCellClick(cx, cy);
+          });
+        })(x, y);
+        pieceLayer.appendChild(btn);
+      }
+    }
+    renderCaptured();
+  }
+
+  function renderCaptured() {
+    var eatenBlack = [], eatenRed = [];
+    history.forEach(function (h) {
+      if (!h.move.captured) return;
+      var c = h.move.captured;
+      if (c[0] === 'b') eatenBlack.push(CHARS.b[c[1]]);
+      else eatenRed.push(CHARS.r[c[1]]);
+    });
+    var html = '';
+    var redLabel = mode === 'aivai' ? '红方吃掉' : '你吃掉';
+    var blackLabel = mode === 'aivai' ? '黑方吃掉' : '电脑吃掉';
+    if (eatenBlack.length) html += redLabel + '：<b class="b">' + eatenBlack.join(' ') + '</b>　';
+    if (eatenRed.length) html += blackLabel + '：<b class="r">' + eatenRed.join(' ') + '</b>';
+    capturedEl.innerHTML = html || (mode === 'aivai'
+      ? '红方先行，双方均由电脑自动走子。'
+      : '点选红子，再点绿点落子；红圈的黑子可以吃。');
+  }
+
+  /* ---------- 对局流程 ---------- */
+  function newGame(autoplay) {
+    if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+    board = X.createInitialBoard();
+    turn = 'r';
+    selected = null;
+    selectedMoves = [];
+    history = [];
+    lastMove = null;
+    gameOver = false;
+    thinking = false;
+    playing = mode === 'aivai' && !!autoplay;
+    overlay.className = 'overlay';
+    if (mode === 'aivai') updateAivaiStatus();
+    else setStatus('轮到你走（红方）', false);
+    updateControlStates();
+    render();
+    if (playing) scheduleAivai();
+  }
+
+  function finishIfOver(nextTurn) {
+    var st = X.gameStatus(board, nextTurn);
+    if (!st.over) return false;
+    gameOver = true;
+    playing = false;
+    selected = null; selectedMoves = [];
+    var redWon = st.winner === 'r';
+    var reasonText = st.reason === 'checkmate' ? '将死' :
+                     st.reason === 'stalemate' ? '困毙（无棋可走）' : '将帅被吃';
+    if (mode === 'aivai') {
+      setStatus((redWon ? '红方获胜' : '黑方获胜') + '（' + reasonText + '）· 共走 ' + history.length + ' 步', false);
+      document.getElementById('resultTitle').textContent = redWon ? '🏆 红方获胜' : '🏆 黑方获胜';
+      document.getElementById('resultDesc').textContent =
+        '电脑对电脑 · ' + (redWon ? '红方' : '黑方') + '以' + reasonText + '获胜 · 共走了 ' + history.length + ' 步';
+    } else {
+      setStatus((redWon ? '你赢了！' : '电脑赢了') + '（' + reasonText + '）', false);
+      document.getElementById('resultTitle').textContent = redWon ? '🎉 你赢了' : '电脑赢了';
+      document.getElementById('resultDesc').textContent =
+        (redWon ? '红方获胜' : '黑方获胜') + ' · ' + reasonText + ' · 共走了 ' + history.length + ' 步';
+    }
+    updateControlStates();
+    render();
+    setTimeout(function () { overlay.className = 'overlay show'; }, 650);
+    return true;
+  }
+
+  function doMove(move) {
+    history.push({ boardBefore: X.cloneBoard(board), move: move });
+    board = X.applyMove(board, move);
+    lastMove = move;
+    selected = null;
+    selectedMoves = [];
+    turn = X.opponent(turn);
+  }
+
+  function playerMove(move) {
+    doMove(move);
+    if (finishIfOver('b')) { render(); return; }
+    var check = X.isInCheck(board, 'b');
+    setStatus(check ? '将军！电脑思考中…' : '电脑思考中…', check);
+    render();
+    thinking = true;
+    aiTimer = setTimeout(aiMove, 380);
+  }
+
+  function aiMove() {
+    aiTimer = null;
+    var res = X.findBestMove(board, 'b');
+    thinking = false;
+    if (!res) { finishIfOver('b'); render(); return; }
+    doMove(res.move);
+    if (finishIfOver('r')) { render(); return; }
+    var check = X.isInCheck(board, 'r');
+    setStatus(check ? '将军！请解将' : '轮到你走（红方）', check);
+    render();
+  }
+
+  /* ---------- 电脑对电脑观战 ---------- */
+  function updateAivaiStatus() {
+    if (gameOver) return;
+    var check = X.isInCheck(board, turn);
+    setStatus('已走 ' + history.length + ' 步 · 轮到' + (turn === 'r' ? '红' : '黑') + '方' +
+      (check ? ' · 将军！' : '') + (playing ? '' : ' · 已暂停'), check);
+  }
+
+  function updateControlStates() {
+    var pp = document.getElementById('playPauseBtn');
+    pp.textContent = playing ? '暂停' : '开始';
+    pp.disabled = gameOver;
+    document.getElementById('stepBtn').disabled = playing || gameOver;
+  }
+
+  function scheduleAivai() {
+    if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+    if (mode !== 'aivai' || !playing || gameOver) return;
+    aiTimer = setTimeout(aivaiStep, speedMs);
+  }
+
+  function finishDrawByPlyLimit() {
+    gameOver = true;
+    playing = false;
+    selected = null; selectedMoves = [];
+    setStatus('和棋（' + MAX_PLIES + ' 步上限判和）· 共走 ' + history.length + ' 步', false);
+    document.getElementById('resultTitle').textContent = '🤝 和棋';
+    document.getElementById('resultDesc').textContent =
+      '电脑对电脑 · 已走满 ' + MAX_PLIES + ' 步（半步计）仍未分胜负，按观战规则判和。';
+    updateControlStates();
+    render();
+    setTimeout(function () { overlay.className = 'overlay show'; }, 650);
+  }
+
+  // 观战走一步：红黑都用现有 AI（搜索深度降到 2 层保证流畅），setTimeout 分步调度
+  function aivaiStep() {
+    aiTimer = null;
+    if (mode !== 'aivai' || gameOver) return;
+    var res = X.findBestMove(board, turn, { maxDepth: 2, timeLimitMs: 800 });
+    if (!res) { finishIfOver(turn); render(); return; }
+    doMove(res.move);
+    if (finishIfOver(turn)) { render(); return; }
+    if (history.length >= MAX_PLIES) { finishDrawByPlyLimit(); return; }
+    updateAivaiStatus();
+    render();
+    if (playing) scheduleAivai();
+  }
+
+  function setMode(next) {
+    if (mode === next) return;
+    mode = next;
+    document.getElementById('modeHumanBtn').className = 'mode-btn' + (mode === 'human' ? ' active' : '');
+    document.getElementById('modeAivaiBtn').className = 'mode-btn' + (mode === 'aivai' ? ' active' : '');
+    document.getElementById('subtitle').textContent =
+      mode === 'aivai' ? '红黑双方均由电脑走子 · 观战模式' : '你执红先行 · 电脑执黑';
+    document.title = mode === 'aivai' ? '中国象棋 · 电脑对电脑' : '中国象棋 · 打电脑';
+    document.getElementById('humanControls').hidden = mode !== 'human';
+    document.getElementById('aivaiControls').hidden = mode !== 'aivai';
+    document.getElementById('aivaiRule').hidden = mode !== 'aivai';
+    newGame(mode === 'aivai'); // 切到观战自动开始对弈
+  }
+
+  function onCellClick(x, y) {
+    if (mode !== 'human' || gameOver || thinking || turn !== 'r') return;
+    // 点到可走位置（含吃子）→ 落子
+    if (selected) {
+      for (var i = 0; i < selectedMoves.length; i++) {
+        if (selectedMoves[i].to.x === x && selectedMoves[i].to.y === y) {
+          playerMove(selectedMoves[i]);
+          return;
+        }
+      }
+    }
+    var piece = board[y][x];
+    if (piece && piece[0] === 'r') {
+      if (selected && selected.x === x && selected.y === y) {
+        selected = null; selectedMoves = [];
+        setStatus(X.isInCheck(board, 'r') ? '将军！请解将' : '轮到你走（红方）', X.isInCheck(board, 'r'));
+      } else {
+        selected = { x: x, y: y };
+        selectedMoves = X.legalMovesFrom(board, 'r', x, y);
+        if (selectedMoves.length === 0) {
+          setStatus('这个子无处可走，换一个试试', false);
+        } else {
+          setStatus('已选中「' + CHARS.r[piece[1]] + '」，点绿点落子', false);
+        }
+      }
+      render();
+    } else if (selected) {
+      setStatus('那里不能走，点绿点或红圈的黑子', false);
+    }
+  }
+
+  boardWrap.addEventListener('click', function (ev) {
+    var rect = boardWrap.getBoundingClientRect();
+    var bx = Math.round(((ev.clientX - rect.left) / rect.width * 900 - 50) / 100);
+    var by = Math.round(((ev.clientY - rect.top) / rect.height * 1000 - 50) / 100);
+    if (bx < 0 || bx > 8 || by < 0 || by > 9) return;
+    onCellClick(bx, by);
+  });
+
+  document.getElementById('restartBtn').addEventListener('click', function () { newGame(false); });
+  document.getElementById('againBtn').addEventListener('click', function () { newGame(mode === 'aivai'); });
+  document.getElementById('modeHumanBtn').addEventListener('click', function () { setMode('human'); });
+  document.getElementById('modeAivaiBtn').addEventListener('click', function () { setMode('aivai'); });
+  document.getElementById('playPauseBtn').addEventListener('click', function () {
+    if (mode !== 'aivai' || gameOver) return;
+    playing = !playing;
+    if (!playing && aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+    updateAivaiStatus();
+    updateControlStates();
+    if (playing) scheduleAivai();
+  });
+  document.getElementById('stepBtn').addEventListener('click', function () {
+    if (mode !== 'aivai' || playing || gameOver) return;
+    aivaiStep();
+  });
+  document.getElementById('aivaiRestartBtn').addEventListener('click', function () { newGame(true); });
+  Array.prototype.forEach.call(document.querySelectorAll('.speed-btn'), function (btn) {
+    btn.addEventListener('click', function () {
+      speedMs = parseInt(btn.getAttribute('data-speed'), 10);
+      Array.prototype.forEach.call(document.querySelectorAll('.speed-btn'), function (b) {
+        b.className = 'btn small speed-btn' + (b === btn ? ' active' : '');
+      });
+      if (playing) scheduleAivai(); // 新速度从下一步起生效
+    });
+  });
+  document.getElementById('undoBtn').addEventListener('click', function () {
+    if (history.length === 0) {
+      setStatus('还没有走棋，无棋可悔', false);
+      return;
+    }
+    if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; thinking = false; }
+    // 退回玩家 + 电脑各一步（若只剩一步则退一步）
+    var steps = Math.min(2, history.length);
+    // 若最后一手是玩家刚走、电脑还没走（thinking 已取消），只退玩家一步
+    if (turn === 'b') steps = 1;
+    var target = history[history.length - steps];
+    board = X.cloneBoard(target.boardBefore);
+    history.length = history.length - steps;
+    lastMove = history.length ? history[history.length - 1].move : null;
+    turn = 'r';
+    gameOver = false;
+    selected = null;
+    selectedMoves = [];
+    overlay.className = 'overlay';
+    var check = X.isInCheck(board, 'r');
+    setStatus(check ? '已悔棋 · 将军！请解将' : '已悔棋，轮到你走（红方）', check);
+    render();
+  });
+
+  // 供截图/自动化验证读取对局状态（只读）
+  window.__xiangqiState = function () {
+    return { mode: mode, plies: history.length, turn: turn, gameOver: gameOver, playing: playing, speedMs: speedMs };
+  };
+
+  drawBoard();
+  if (/[?&]mode=aivai\b/.test(window.location.search)) {
+    mode = 'human'; // 让 setMode 走完整切换（含自动开始对弈）
+    setMode('aivai');
+  } else {
+    newGame(false);
+  }
+})();
+</script>
+</body>
+</html>
