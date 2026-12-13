@@ -1,0 +1,20 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  rule-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run rule test suites (802 cases)
+        run: |
+          for game in xiangqi chess checkers junqi doudizhu; do
+            echo "== $game =="
+            (cd "$game" && node test.js)
+          done
