@@ -26,6 +26,14 @@
   .dpad button:active { background: #2f463a; }
   .dpad .blank { visibility: hidden; }
   .tip { margin-top: 12px; text-align: center; font-size: 13px; color: #b9c4bb; line-height: 1.6; }
+/* Astra polish */
+
+body{background:radial-gradient(circle at 50% -10%,#30483b,#1d2b26 58%)}
+.board-box{position:relative;overflow:hidden;box-shadow:0 16px 38px rgba(0,0,0,.5),inset 0 1px rgba(255,255,255,.08)}
+.board-box::after{content:"";position:absolute;inset:8px;border-radius:8px;background:rgba(160,45,30,.18);opacity:0;pointer-events:none;transition:opacity .25s}
+.board-box.is-dead::after{opacity:1}
+.scorebox{box-shadow:0 6px 18px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.06)}
+
 </style>
 </head>
 <body>
@@ -52,6 +60,7 @@
   </div>
   <p class="tip">键盘方向键 / WASD、在棋盘上滑动、或点方向按钮。吃得越多速度越快，撞墙撞自己结束。</p>
 </div>
+<script src="../shared/celebrate.js"></script>
 <script src="logic.js"></script>
 <script>
 (function () {
@@ -65,8 +74,7 @@
   try { best = +localStorage.getItem('snake-best') || 0; } catch (e) {}
 
   function draw() {
-    ctx.fillStyle = '#16211b';
-    ctx.fillRect(0, 0, 600, 600);
+    var bg=ctx.createRadialGradient(300,240,60,300,300,460);bg.addColorStop(0,'#20362a');bg.addColorStop(1,'#101a14');ctx.fillStyle=bg;ctx.fillRect(0,0,600,600);
     ctx.strokeStyle = 'rgba(255,255,255,.04)';
     ctx.lineWidth = 1;
     for (var i = 1; i < L.SIZE; i++) {
@@ -74,25 +82,30 @@
       ctx.beginPath(); ctx.moveTo(0, i * CELL); ctx.lineTo(600, i * CELL); ctx.stroke();
     }
     if (state.food) {
-      ctx.fillStyle = '#e05252';
-      ctx.beginPath();
-      ctx.arc(state.food.x * CELL + CELL / 2, state.food.y * CELL + CELL / 2, CELL * 0.36, 0, Math.PI * 2);
-      ctx.fill();
+      var pulse = 1 + Math.sin(Date.now() / 180) * .09;
+      ctx.save(); ctx.shadowColor='rgba(255,90,80,.9)'; ctx.shadowBlur=16;
+      var fg=ctx.createRadialGradient(state.food.x*CELL+CELL*.38,state.food.y*CELL+CELL*.34,2,state.food.x*CELL+CELL/2,state.food.y*CELL+CELL/2,CELL*.42);
+      fg.addColorStop(0,'#ffb0a0'); fg.addColorStop(.45,'#e05252'); fg.addColorStop(1,'#9c2418'); ctx.fillStyle=fg;
+      ctx.beginPath(); ctx.arc(state.food.x*CELL+CELL/2,state.food.y*CELL+CELL/2,CELL*.36*pulse,0,Math.PI*2); ctx.fill(); ctx.restore();
+      ctx.fillStyle='rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(state.food.x*CELL+CELL*.38,state.food.y*CELL+CELL*.36,3,0,Math.PI*2); ctx.fill();
       ctx.fillStyle = '#7dd87d';
       ctx.fillRect(state.food.x * CELL + CELL / 2 - 2, state.food.y * CELL + 2, 4, 7);
     }
     state.snake.forEach(function (c, i) {
       var t = state.snake.length > 1 ? i / (state.snake.length - 1) : 0;
-      ctx.fillStyle = i === 0 ? '#a8e063' : 'rgb(' + Math.round(90 - t * 40) + ',' + Math.round(190 - t * 70) + ',80)';
+      var sg=ctx.createRadialGradient(c.x*CELL+CELL*.35,c.y*CELL+CELL*.3,2,c.x*CELL+CELL/2,c.y*CELL+CELL/2,CELL*.62); if(i===0){sg.addColorStop(0,'#e9ffb0');sg.addColorStop(.55,'#a8e063');sg.addColorStop(1,'#5d9c35');}else{sg.addColorStop(0,'rgb('+Math.round(150-t*55)+','+Math.round(225-t*75)+',105)');sg.addColorStop(1,'rgb('+Math.round(45-t*20)+','+Math.round(125-t*45)+',55)');} ctx.fillStyle=sg;
       var pad = i === 0 ? 1 : 2;
       ctx.beginPath();
-      ctx.roundRect(c.x * CELL + pad, c.y * CELL + pad, CELL - pad * 2, CELL - pad * 2, 7);
-      ctx.fill();
+      ctx.save();ctx.shadowColor='rgba(0,0,0,.42)';ctx.shadowBlur=5;ctx.shadowOffsetY=3;ctx.roundRect(c.x*CELL+pad,c.y*CELL+pad,CELL-pad*2,CELL-pad*2,9);ctx.fill();ctx.restore();
       if (i === 0) {
         ctx.fillStyle = '#16211b';
         var ex = c.x * CELL + CELL / 2, ey = c.y * CELL + CELL / 2;
-        ctx.beginPath(); ctx.arc(ex - 6, ey - 3, 3, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(ex + 6, ey - 3, 3, 0, Math.PI * 2); ctx.fill();
+        var dv = {right:[5,0],left:[-5,0],up:[0,-5],down:[0,5]}[state.dir] || [5,0];
+        var px = dv[1] ? 6 : 0, py = dv[0] ? 6 : 0;
+        [[ex+dv[0]-px,ey+dv[1]-py],[ex+dv[0]+px,ey+dv[1]+py]].forEach(function(pt){
+          ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(pt[0],pt[1],4.2,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#16211b';ctx.beginPath();ctx.arc(pt[0]+dv[0]*.28,pt[1]+dv[1]*.28,2.2,0,Math.PI*2);ctx.fill();
+        });
       }
     });
     document.getElementById('score').textContent = state.score;
@@ -103,8 +116,8 @@
     }
     document.getElementById('best').textContent = best;
     var statusEl = document.getElementById('status');
-    if (state.status === 'dead') statusEl.textContent = '💀 游戏结束，得分 ' + state.score;
-    else if (state.status === 'won') statusEl.textContent = '🏆 棋盘填满，你赢了！';
+    document.querySelector('.board-box').classList.toggle('is-dead',state.status==='dead'); if (state.status === 'dead') statusEl.textContent = '💀 游戏结束，得分 ' + state.score;
+    else if (state.status === 'won') { statusEl.textContent='🏆 棋盘填满，你赢了！'; if(!draw.catShown){draw.catShown=true;setTimeout(function(){window.celebrateCats&&celebrateCats('🎉 贪吃蛇通关！','棋盘填满，小花猫庆祝中');},450);} } else draw.catShown=false;
     else if (state.status === 'playing') statusEl.textContent = timer ? '吃苹果长大，别撞墙' : '已暂停';
     else statusEl.textContent = '按方向键或点开始';
     document.getElementById('btn-toggle').textContent =

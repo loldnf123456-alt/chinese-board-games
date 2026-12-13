@@ -34,6 +34,17 @@
   .controls button { flex: 1; min-height: 46px; font-size: 16px; border-radius: 12px; border: 1px solid #3a5245; background: #26382f; color: #f2ead8; cursor: pointer; font-family: inherit; }
   .controls button.active { background: #e8c877; color: #3a2c10; font-weight: bold; }
   .tip { margin-top: 12px; text-align: center; font-size: 13px; color: #b9c4bb; line-height: 1.6; }
+/* Astra polish */
+
+.board{box-shadow:0 8px 0 #15231d,0 16px 34px rgba(0,0,0,.5)}
+.cell{position:relative;overflow:hidden;background:linear-gradient(145deg,#557a62,#304d3d);box-shadow:inset 2px 2px rgba(255,255,255,.18),inset -3px -3px rgba(8,24,17,.32),0 2px 0 #1c3528;transition:transform .12s ease,filter .12s ease}
+.cell::after{content:"";position:absolute;inset:1px;border-radius:inherit;background:linear-gradient(125deg,rgba(255,255,255,.14),transparent 45%);pointer-events:none}
+.cell:active:not(.revealed){transform:translateY(2px) scale(.96)}
+.cell.revealed{background:radial-gradient(circle at 50% 35%,#1d2d25,#141f19);box-shadow:inset 2px 2px 6px rgba(0,0,0,.42);animation:mineFlip .22s cubic-bezier(.2,.8,.3,1)}
+.cell.exploded{background:radial-gradient(circle,#fff3a6,#ff8a3d 38%,#d63a26 72%);animation:mineBoom .55s ease both;box-shadow:0 0 24px rgba(255,110,50,.95)}
+@keyframes mineFlip{0%{transform:perspective(240px) rotateX(-72deg) scale(.9);opacity:.35}70%{transform:perspective(240px) rotateX(9deg)}}
+@keyframes mineBoom{20%{transform:scale(1.28) rotate(-5deg)}45%{transform:scale(.92) rotate(4deg)}70%{transform:scale(1.12)}}
+
 </style>
 </head>
 <body>
@@ -60,6 +71,7 @@
   </div>
   <p class="tip">左键揭开，右键或长按插旗；双击已揭开的数字格可快速展开周围。数字表示周围八格的雷数。</p>
 </div>
+<script src="../shared/celebrate.js"></script>
 <script src="logic.js"></script>
 <script>
 (function () {
@@ -123,9 +135,8 @@
     minesEl.textContent = L.minesLeft(state);
     if (state.status === 'won') {
       statusEl.textContent = '🎉 扫雷成功！用时 ' + timerEl.textContent + ' 秒';
-      faceBtn.textContent = '😎';
-      stopTimer();
-    } else if (state.status === 'lost') {
+      faceBtn.textContent = '😎'; stopTimer(); if(!render.catShown){render.catShown=true;setTimeout(function(){window.celebrateCats&&celebrateCats('🎉 扫雷成功！','雷区排完，小花猫庆祝中');},450);}
+    } else if (state.status === 'lost') { render.catShown=false;
       statusEl.textContent = '💥 踩到雷了，点笑脸重来';
       faceBtn.textContent = '😵';
       stopTimer();

@@ -31,6 +31,16 @@
   .controls { display: flex; gap: 10px; margin-top: 16px; }
   .controls button { flex: 1; min-height: 50px; font-size: 17px; border-radius: 12px; border: 1px solid #b57e2e; background: #8a5a1d; color: #fff6e0; font-weight: bold; cursor: pointer; font-family: inherit; }
   .tip { margin-top: 12px; text-align: center; font-size: 13px; color: #b9c4bb; line-height: 1.6; }
+/* Astra polish */
+
+.field{background:radial-gradient(ellipse at 50% 18%,rgba(255,255,190,.2),transparent 42%),repeating-linear-gradient(92deg,rgba(255,255,255,.025) 0 7px,transparent 7px 14px),linear-gradient(#477a3d,#2c5226);box-shadow:inset 0 2px rgba(255,255,255,.16),inset 0 -18px 28px rgba(0,0,0,.28),0 16px 36px rgba(0,0,0,.45)}
+.mound{background:radial-gradient(ellipse at 50% 28%,#8a6238,#5a3d20 58%,#38240f);box-shadow:inset 0 10px 14px rgba(0,0,0,.62),inset 0 -3px rgba(255,220,160,.18),0 4px 8px rgba(0,0,0,.3)}
+.mole{transition:transform .16s cubic-bezier(.2,1.55,.35,1)}
+.mole.up{animation:molePop .24s cubic-bezier(.2,1.6,.35,1)}
+.mole.bonked{filter:drop-shadow(0 0 14px rgba(255,215,94,.95))}
+.float-score{text-shadow:0 2px 4px rgba(0,0,0,.65),0 0 12px rgba(255,215,94,.7)}
+@keyframes molePop{0%{transform:translate(-50%,55%) scale(.82)}65%{transform:translate(-50%,-7%) scale(1.06)}100%{transform:translate(-50%,0) scale(1)}}
+
 </style>
 </head>
 <body>
@@ -51,6 +61,7 @@
   <div class="controls"><button id="btn-start">开始游戏</button></div>
   <p class="tip">打中 +10、金地鼠 +30、打空 -2 并断连击；连击满 10 次额外 +20。越到后面地鼠冒得越快。</p>
 </div>
+<script src="../shared/celebrate.js"></script>
 <script src="logic.js"></script>
 <script>
 (function () {
@@ -95,8 +106,8 @@
     if (state.status === 'over') {
       statusEl.textContent = '⏰ 时间到！得分 ' + state.score + '，打中 ' + state.hits +
         ' 只，最高连击 ' + state.bestCombo;
-      startBtn.textContent = '再来一局';
-    } else if (state.status === 'playing') {
+      startBtn.textContent = '再来一局'; if(state.score>0&&state.score>=best&&!render.catShown){render.catShown=true;setTimeout(function(){window.celebrateCats&&celebrateCats('🎉 打仓鼠新纪录！','得分 '+state.score+'，小花猫跳起来啦');},450);}
+    } else if (state.status === 'playing') { render.catShown=false;
       startBtn.textContent = '重新开始';
     }
   }
