@@ -12,9 +12,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Run rule test suites (802 cases)
+      - name: Run rule test suites (1440 cases)
         run: |
-          for game in xiangqi chess checkers junqi doudizhu; do
+          for game in xiangqi chess checkers junqi doudizhu gomoku spider holdem 2048 minesweeper snake whack shooter; do
             echo "== $game =="
             (cd "$game" && node test.js)
           done
