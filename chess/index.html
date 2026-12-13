@@ -159,6 +159,21 @@
   }
   .promo-choice .name { display: block; font-size: 14px; color: #5d4630; margin-top: 2px; }
   .promo-cancel { margin-top: 14px; width: 100%; }
+/* Astra polish */
+
+body{background:radial-gradient(ellipse at 50% 0,#34483c,#1d2b26 62%)}
+.board{border-color:#765638;background:repeating-linear-gradient(3deg,transparent 0 5px,rgba(85,59,36,.12) 6px 7px),linear-gradient(135deg,#c8a875,#9c774b 55%,#b6925d);box-shadow:0 16px 38px rgba(0,0,0,.55),inset 0 0 0 2px rgba(232,200,119,.35)}
+.sq.light{background:linear-gradient(145deg,#f4e2bd,#e8cf9f)}
+.sq.dark{background:linear-gradient(145deg,#bd9268,#9a6f45)}
+.sq.selected{box-shadow:inset 0 0 0 4px #e8c877,inset 0 0 22px rgba(232,200,119,.75)}
+.sq .dot{background:radial-gradient(circle,#2e5a3c 0 42%,rgba(46,90,60,.18) 68%);box-shadow:0 0 0 2px rgba(255,248,220,.45)}
+.sq .ring{border-color:rgba(163,45,36,.72);box-shadow:inset 0 0 14px rgba(213,71,59,.35)}
+.piece{filter:drop-shadow(0 4px 2px rgba(0,0,0,.48));transition:transform .15s ease}
+.sq:hover .piece{transform:translateY(-2px) scale(1.04)}
+.piece.white{color:#fff3d4;-webkit-text-stroke:1px #8b7042}
+.piece.black{color:#26312b;-webkit-text-stroke:1px #d1b975}
+.overlay,.promo-overlay{backdrop-filter:blur(3px)}
+
 </style>
 </head>
 <body>
@@ -259,6 +274,7 @@
   </div>
 </div>
 
+<script src="../shared/celebrate.js"></script>
 <script src="logic.js"></script>
 <script>
 (function () {
@@ -472,8 +488,9 @@
       }
       document.getElementById('overUndoBtn').classList.toggle('hidden', isAivai());
       overlayEl.classList.add('show');
+      if (!isAivai() && st.result === 'checkmate' && st.winner === 'w' && !render.catShown) { render.catShown = true; setTimeout(function(){window.celebrateCats&&celebrateCats('🎉 国际象棋获胜！','将死成功，小花猫跳起来啦');},500); }
     } else {
-      overlayEl.classList.remove('show');
+      overlayEl.classList.remove('show'); render.catShown = false;
     }
     updateAivaiControls(info.over);
   }

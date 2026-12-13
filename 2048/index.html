@@ -34,6 +34,17 @@
   .controls { display: flex; gap: 10px; margin-top: 14px; }
   .controls button { flex: 1; min-height: 46px; font-size: 16px; border-radius: 12px; border: 1px solid #3a5245; background: #26382f; color: #f2ead8; cursor: pointer; font-family: inherit; }
   .tip { margin-top: 12px; text-align: center; font-size: 13px; color: #b9c4bb; line-height: 1.6; }
+/* Astra polish */
+
+.board{background:linear-gradient(145deg,#263d33,#1b2c24);border-color:rgba(232,200,119,.35);box-shadow:0 14px 34px rgba(0,0,0,.5),inset 0 1px rgba(255,255,255,.08);gap:clamp(6px,2.2vw,10px);padding:clamp(7px,2.5vw,10px)}
+.cell{box-shadow:inset 0 2px 3px rgba(0,0,0,.22),0 3px 0 rgba(10,18,14,.55);text-shadow:0 1px 2px rgba(0,0,0,.22)}
+.cell.new{animation:tileIn .2s cubic-bezier(.2,.9,.3,1.45)}
+.cell.merged{animation:tileMerge .24s cubic-bezier(.2,.9,.3,1.5)}
+.scorebox .value.bump{animation:scoreBump .28s ease}
+@keyframes tileIn{from{opacity:0;transform:scale(.35)}}
+@keyframes tileMerge{45%{transform:scale(1.16)}}
+@keyframes scoreBump{45%{transform:scale(1.22);color:#ffd75e}}
+
 </style>
 </head>
 <body>
@@ -55,6 +66,7 @@
   </div>
   <p class="tip">键盘方向键 / WASD，或在棋盘上滑动。合成 2048 获胜，之后可继续冲高分。</p>
 </div>
+<script src="../shared/celebrate.js"></script>
 <script src="logic.js"></script>
 <script>
 (function () {
@@ -66,25 +78,28 @@
   var state = L.newGame();
   var history = [];
   var wonShown = false;
+  var prevGrid = null, prevScore = 0;
   var best = 0;
   try { best = +localStorage.getItem('game2048-best') || 0; } catch (e) {}
 
   function render() {
     boardEl.innerHTML = '';
-    state.grid.forEach(function (v) {
+    state.grid.forEach(function (v, i) {
       var cell = document.createElement('div');
       cell.className = 'cell' + (v ? (v > 2048 ? ' big' : ' v' + v) : '');
+      if (prevGrid && v && !prevGrid[i]) cell.classList.add('new');
+      else if (prevGrid && v && prevGrid[i] && v > prevGrid[i]) cell.classList.add('merged');
       cell.textContent = v || '';
       boardEl.appendChild(cell);
     });
-    scoreEl.textContent = state.score;
+    scoreEl.textContent = state.score; if (state.score > prevScore) { scoreEl.classList.remove('bump'); void scoreEl.offsetWidth; scoreEl.classList.add('bump'); } prevScore = state.score; prevGrid = state.grid.slice();
     if (state.score > best) {
       best = state.score;
       try { localStorage.setItem('game2048-best', best); } catch (e) {}
     }
     bestEl.textContent = best;
     if (L.isGameOver(state)) statusEl.textContent = '游戏结束，最终得分 ' + state.score;
-    else if (L.hasWon(state) && !wonShown) { statusEl.textContent = '🎉 合成 2048！可以继续冲高分'; wonShown = true; }
+    else if (L.hasWon(state) && !wonShown) { statusEl.textContent = '🎉 合成 2048！可以继续冲高分'; wonShown = true; setTimeout(function(){window.celebrateCats&&celebrateCats('🎉 合成 2048！','小花猫为你跳支舞');},400); }
     else if (!L.hasWon(state)) statusEl.textContent = '滑动或按方向键，相同数字合并';
   }
 

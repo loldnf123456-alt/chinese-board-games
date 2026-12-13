@@ -130,6 +130,16 @@
   .dialog .controls { margin-top: 0; }
   .dialog .btn { background: #fff; color: #4a2f1a; border-color: #c9a86a; }
   .dialog .btn.primary { background: #b3202a; color: #fff; border-color: #b3202a; }
+/* Astra polish */
+
+body{background:radial-gradient(ellipse at 50% 0,#344b40,#1d2b26 62%,#121e19)}
+.board-wrap{background:repeating-linear-gradient(176deg,rgba(129,69,17,.05) 0 1px,transparent 2px 6px),linear-gradient(125deg,#f5dfb1,#e7c387 65%,#d9ac68);box-shadow:0 16px 36px rgba(0,0,0,.5),0 0 0 2px rgba(232,200,119,.55),inset 0 0 24px rgba(133,72,19,.3)}
+.piece{background:radial-gradient(circle at 32% 20%,rgba(255,251,232,.75),transparent 48%),repeating-linear-gradient(165deg,rgba(134,81,29,.06) 0 1px,transparent 1px 4px),radial-gradient(circle,#f9e5b8 55%,#dfb475 85%,#b67a38);box-shadow:inset 0 2px 2px rgba(255,255,255,.65),inset 0 -2px 3px rgba(131,68,17,.4),0 2px 0 #96602e,0 5px 7px rgba(67,35,9,.45);transition:transform .16s ease,box-shadow .16s ease}
+.piece.selected{transform:translateY(-3px) scale(1.06)}
+.hint-dot{box-shadow:0 0 0 4px rgba(35,85,62,.2),0 0 12px rgba(94,214,130,.65);animation:hintPulse .8s ease-in-out infinite alternate}
+@keyframes hintPulse{to{transform:translate(-50%,-50%) scale(1.22)}}
+.overlay{background:rgba(8,18,13,.68);backdrop-filter:blur(3px)}
+
 </style>
 </head>
 <body>
@@ -180,6 +190,7 @@
     </div>
   </div>
 
+<script src="../shared/celebrate.js"></script>
 <script src="logic.js"></script>
 <script>
 (function () {
@@ -367,7 +378,7 @@
     }
     updateControlStates();
     render();
-    setTimeout(function () { overlay.className = 'overlay show'; }, 650);
+    setTimeout(function () { overlay.className = 'overlay show'; if (redWon && mode !== 'aivai') setTimeout(function(){window.celebrateCats&&celebrateCats('🎉 象棋获胜！','五只小花猫为你庆祝');},500); }, 650);
     return true;
   }
 

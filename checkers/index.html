@@ -107,6 +107,15 @@
   }
   .dialog button { border: none; background: #e8c877; color: #3a2c10; font-weight: bold; }
   .dialog a { border: 1px solid #3a5245; background: #1d2b26; color: #f2ead8; }
+/* Astra polish */
+
+body{background:radial-gradient(ellipse at 50% 0,#34483c,#1d2b26 60%)}
+.board-box{background:linear-gradient(145deg,#35483c,#1a2822 72%);border-color:rgba(232,200,119,.55);box-shadow:0 16px 38px rgba(0,0,0,.55),inset 0 1px rgba(255,255,255,.14)}
+.dest{filter:drop-shadow(0 0 5px rgba(94,214,130,.9))}
+.hint-ring{filter:drop-shadow(0 0 5px rgba(255,215,94,.9));animation:hintDash 1s linear infinite}
+@keyframes hintDash{to{stroke-dashoffset:-.52}}
+.dialog{background:linear-gradient(160deg,#2c4a38,#17281e);box-shadow:0 24px 60px rgba(0,0,0,.6)}
+
 </style>
 </head>
 <body>
@@ -173,6 +182,7 @@
   </div>
 </div>
 
+<script src="../shared/celebrate.js"></script>
 <script src="logic.js"></script>
 <script>
 (function () {
@@ -387,7 +397,7 @@
     }
     document.getElementById('result-title').textContent = title;
     document.getElementById('result-text').textContent = text;
-    document.getElementById('overlay').className = 'show';
+    document.getElementById('overlay').className = 'show'; if (mode !== 'aivai' && state.winner === 'player') setTimeout(function(){window.celebrateCats&&celebrateCats('🎉 跳棋获胜！','十子进营，小花猫庆祝中');},500);
     setStatus(status);
     updatePlayBtn();
   }
