@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>蜘蛛纸牌</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #1d2b26; color: #f2ead8; min-height: 100vh; -webkit-user-select: none; user-select: none; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 14px 10px 28px; }
+  header { display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 26px; letter-spacing: 3px; color: #e8c877; flex: 1; text-align: center; }
+  .home-link { color: #e8c877; text-decoration: none; font-size: 14px; white-space: nowrap; border: 1px solid #3a5245; border-radius: 10px; padding: 8px 10px; background: #26382f; }
+  .spacer { width: 74px; }
+  .suit-switch { margin-top: 12px; display: flex; background: #26382f; border: 1px solid #3a5245; border-radius: 12px; padding: 4px; }
+  .suit-switch button { flex: 1; min-height: 40px; font-size: 15px; border: none; border-radius: 9px; background: transparent; color: #b9c4bb; cursor: pointer; font-family: inherit; }
+  .suit-switch button.active { background: #e8c877; color: #3a2c10; font-weight: bold; }
+  .scorebar { display: flex; gap: 10px; margin-top: 12px; }
+  .scorebox { flex: 1; background: #26382f; border: 1px solid #3a5245; border-radius: 12px; padding: 6px; text-align: center; }
+  .scorebox .label { font-size: 12px; color: #b9c4bb; }
+  .scorebox .value { font-size: 20px; font-weight: bold; color: #e8c877; }
+  #status { margin-top: 10px; text-align: center; font-size: 15px; min-height: 22px; }
+  .topbar { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+  .stock { width: 52px; height: 72px; border-radius: 7px; background: repeating-linear-gradient(45deg, #8a2b20, #8a2b20 6px, #a03a2c 6px, #a03a2c 12px); border: 2px solid #f2ead8; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: bold; font-size: 15px; flex: none; }
+  .stock.empty { background: transparent; border: 2px dashed #3a5245; color: #7e8d82; cursor: default; }
+  .foundations { font-size: 22px; letter-spacing: 2px; }
+  .table { margin-top: 12px; display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; align-items: start; }
+  .pile { min-height: 74px; border-radius: 7px; }
+  .pile.empty { border: 2px dashed #3a5245; height: 74px; cursor: pointer; }
+  .pile.hint-target { outline: 3px solid #5ed682; }
+  .card { width: 100%; aspect-ratio: 5 / 7; border-radius: 6px; background: #fdfbf5; color: #222; border: 1px solid #c9c2ae; padding: 2px 3px; font-weight: bold; font-size: clamp(11px, 2.6vw, 16px); line-height: 1.1; cursor: pointer; position: relative; }
+  .card + .card { margin-top: -82%; }
+  .card.down { background: repeating-linear-gradient(45deg, #8a2b20, #8a2b20 6px, #a03a2c 6px, #a03a2c 12px); border-color: #f2ead8; cursor: default; }
+  .card.red { color: #c0392b; }
+  .card.selected { outline: 3px solid #e8c877; outline-offset: -1px; z-index: 2; }
+  .controls { display: flex; gap: 10px; margin-top: 16px; }
+  .controls button { flex: 1; min-height: 46px; font-size: 15px; border-radius: 12px; border: 1px solid #3a5245; background: #26382f; color: #f2ead8; cursor: pointer; font-family: inherit; }
+  .controls button:disabled { opacity: .45; }
+  .tip { margin-top: 12px; text-align: center; font-size: 13px; color: #b9c4bb; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="home-link" href="../index.html">‹ 合集</a>
+    <h1>蜘蛛纸牌</h1>
+    <div class="spacer"></div>
+  </header>
+  <div class="suit-switch" id="suit-switch">
+    <button data-suits="1" class="active">单花色（简单）</button>
+    <button data-suits="2">双花色（进阶）</button>
+  </div>
+  <div class="scorebar">
+    <div class="scorebox"><div class="label">分数</div><div class="value" id="score">500</div></div>
+    <div class="scorebox"><div class="label">步数</div><div class="value" id="moves">0</div></div>
+    <div class="scorebox"><div class="label">已收组数</div><div class="value" id="foundations">0 / 8</div></div>
+  </div>
+  <div id="status">点选一串同花色递减牌，再点目标列</div>
+  <div class="topbar">
+    <div class="stock" id="stock" title="点击发牌">50</div>
+    <div>
+      <div class="foundations" id="foundation-icons"></div>
+      <div style="font-size:12px;color:#b9c4bb">点牌堆发牌（有空列时不能发）</div>
+    </div>
+  </div>
+  <div class="table" id="table"></div>
+  <div class="controls">
+    <button id="btn-undo">撤销</button>
+    <button id="btn-hint">提示</button>
+    <button id="btn-restart">新局</button>
+  </div>
+  <p class="tip">同花色 K→A 连成一组自动收走，收满 8 组获胜。双击牌可自动移到合适位置。</p>
+</div>
+<script src="logic.js"></script>
+<script>
+(function () {
+  var L = window.SpiderLogic;
+  var tableEl = document.getElementById('table');
+  var statusEl = document.getElementById('status');
+  var stockEl = document.getElementById('stock');
+  var suits = 1;
+  var state = L.createGame(suits);
+  var history = [];
+  var selected = null;   // {from, index}
+  var hintMove = null;
+  var RANK_TEXT = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' };
+
+  function cardText(c) {
+    return (RANK_TEXT[c.r] || c.r) + L.SUITS[c.s];
+  }
+
+  function render() {
+    tableEl.innerHTML = '';
+    state.piles.forEach(function (pile, p) {
+      var pileEl = document.createElement('div');
+      pileEl.className = 'pile' + (pile.length === 0 ? ' empty' : '');
+      if (hintMove && hintMove.to === p) pileEl.classList.add('hint-target');
+      pileEl.addEventListener('click', function () { onPileClick(p); });
+      pile.forEach(function (card, i) {
+        var el = document.createElement('div');
+        el.className = 'card' + (!card.up ? ' down' : (card.s === 1 || card.s === 3 ? ' red' : ''));
+        if (card.up) el.textContent = cardText(card);
+        if (selected && selected.from === p && i >= selected.index) el.classList.add('selected');
+        el.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          onCardClick(p, i);
+        });
+        el.addEventListener('dblclick', function (ev) {
+          ev.stopPropagation();
+          autoMove(p, i);
+        });
+        pileEl.appendChild(el);
+      });
+      tableEl.appendChild(pileEl);
+    });
+    document.getElementById('score').textContent = state.score;
+    document.getElementById('moves').textContent = state.moves;
+    document.getElementById('foundations').textContent = state.foundations + ' / 8';
+    document.getElementById('foundation-icons').textContent =
+      '🂡'.repeat(state.foundations) + '·'.repeat(8 - state.foundations);
+    stockEl.textContent = state.stock.length || '';
+    stockEl.classList.toggle('empty', state.stock.length === 0);
+    document.getElementById('btn-undo').disabled = history.length === 0;
+    if (state.status === 'won') statusEl.textContent = '🎉 全部收完，你赢了！得分 ' + state.score;
+  }
+
+  function pushHistory() {
+    history.push(state);
+    if (history.length > 100) history.shift();
+  }
+
+  function tryMove(from, index, to) {
+    var next = L.moveCards(state, from, index, to);
+    if (!next) return false;
+    pushHistory();
+    state = next;
+    selected = null;
+    hintMove = null;
+    statusEl.textContent = state.status === 'won' ? statusEl.textContent : '移好了，继续';
+    render();
+    return true;
+  }
+
+  function onCardClick(p, i) {
+    if (state.status === 'won') return;
+    if (selected && selected.from !== p) {
+      if (tryMove(selected.from, selected.index, p)) return;
+    }
+    if (L.isMovableSequence(state, p, i)) {
+      selected = (selected && selected.from === p && selected.index === i) ? null : { from: p, index: i };
+      statusEl.textContent = selected ? '已选 ' + cardText(state.piles[p][i]) + ' 起的牌组，点目标列' : '点选一串同花色递减牌，再点目标列';
+    } else {
+      selected = null;
+      statusEl.textContent = '这串牌不能整组移动（须同花色连续递减）';
+    }
+    hintMove = null;
+    render();
+  }
+
+  function onPileClick(p) {
+    if (selected && selected.from !== p) tryMove(selected.from, selected.index, p);
+  }
+
+  function autoMove(p, i) {
+    if (!L.isMovableSequence(state, p, i)) return;
+    var moves = L.legalMoves(state).filter(function (m) { return m.from === p && m.index === i; });
+    if (!moves.length) { statusEl.textContent = '这串牌暂时没地方可去'; return; }
+    // 优先：接到同花色上 > 能翻开暗牌 > 空列
+    moves.sort(function (a, b) {
+      function rank(m) {
+        var target = state.piles[m.to];
+        if (target.length && target[target.length - 1].s === state.piles[p][i].s) return 0;
+        if (i > 0 && !state.piles[p][i - 1].up) return 1;
+        if (target.length === 0) return 3;
+        return 2;
+      }
+      return rank(a) - rank(b);
+    });
+    tryMove(moves[0].from, moves[0].index, moves[0].to);
+  }
+
+  stockEl.addEventListener('click', function () {
+    var next = L.deal(state);
+    if (!next) {
+      statusEl.textContent = state.stock.length === 0 ? '牌堆已发完' : '有空列时不能发牌，先填上空列';
+      return;
+    }
+    pushHistory();
+    state = next;
+    selected = null;
+    hintMove = null;
+    statusEl.textContent = '已发牌，每列一张';
+    render();
+  });
+
+  document.getElementById('btn-undo').addEventListener('click', function () {
+    if (!history.length) return;
+    state = history.pop();
+    selected = null;
+    hintMove = null;
+    statusEl.textContent = '已撤销一步';
+    render();
+  });
+
+  document.getElementById('btn-hint').addEventListener('click', function () {
+    var moves = L.legalMoves(state);
+    if (!moves.length) {
+      statusEl.textContent = L.canDeal(state) ? '没有可移的牌，点牌堆发牌吧' : '没有可移的牌了';
+      hintMove = null;
+    } else {
+      hintMove = moves[Math.floor(Math.random() * moves.length)];
+      selected = { from: hintMove.from, index: hintMove.index };
+      statusEl.textContent = '提示：把高亮的牌组移到绿框列';
+    }
+    render();
+  });
+
+  function newGame() {
+    state = L.createGame(suits);
+    history = [];
+    selected = null;
+    hintMove = null;
+    statusEl.textContent = '点选一串同花色递减牌，再点目标列';
+    render();
+  }
+  document.getElementById('btn-restart').addEventListener('click', newGame);
+  document.getElementById('suit-switch').addEventListener('click', function (ev) {
+    var btn = ev.target.closest('button');
+    if (!btn) return;
+    suits = +btn.dataset.suits;
+    Array.prototype.forEach.call(this.children, function (b) {
+      b.classList.toggle('active', b === btn);
+    });
+    newGame();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>五子棋 · 单机打电脑</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #1d2b26; color: #f2ead8; min-height: 100vh; -webkit-user-select: none; user-select: none; }
+  .wrap { max-width: 540px; margin: 0 auto; padding: 14px 12px 28px; }
+  header { display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 26px; letter-spacing: 3px; color: #e8c877; flex: 1; text-align: center; }
+  .home-link { color: #e8c877; text-decoration: none; font-size: 14px; white-space: nowrap; border: 1px solid #3a5245; border-radius: 10px; padding: 8px 10px; background: #26382f; }
+  .spacer { width: 74px; }
+  #status { margin-top: 12px; text-align: center; font-size: 16px; min-height: 24px; }
+  .board-box { margin-top: 10px; background: #dcb36a; border-radius: 12px; padding: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  canvas { display: block; width: 100%; height: auto; touch-action: manipulation; cursor: pointer; }
+  .controls { display: flex; gap: 10px; margin-top: 14px; }
+  .controls button { flex: 1; min-height: 46px; font-size: 16px; border-radius: 12px; border: 1px solid #3a5245; background: #26382f; color: #f2ead8; cursor: pointer; font-family: inherit; }
+  .controls button:active { background: #2f463a; }
+  .controls button:disabled { opacity: .45; }
+  .tip { margin-top: 12px; text-align: center; font-size: 13px; color: #b9c4bb; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="home-link" href="../index.html">‹ 合集</a>
+    <h1>五 子 棋</h1>
+    <div class="spacer"></div>
+  </header>
+  <div id="status">你执黑先行，点棋盘落子</div>
+  <div class="board-box"><canvas id="board" width="720" height="720"></canvas></div>
+  <div class="controls">
+    <button id="btn-undo">悔棋</button>
+    <button id="btn-restart">重新开始</button>
+  </div>
+  <p class="tip">连成五子获胜（长连也算）。电脑会进攻也会堵你的活三冲四。</p>
+</div>
+<script src="logic.js"></script>
+<script>
+(function () {
+  var L = window.GomokuLogic;
+  var canvas = document.getElementById('board');
+  var ctx = canvas.getContext('2d');
+  var statusEl = document.getElementById('status');
+  var undoBtn = document.getElementById('btn-undo');
+  var PAD = 36, CELL = (720 - PAD * 2) / 14;
+  var state = L.createInitialState();
+  var history = [];
+  var aiThinking = false;
+
+  function pos(x) { return PAD + x * CELL; }
+
+  function draw() {
+    ctx.fillStyle = '#dcb36a';
+    ctx.fillRect(0, 0, 720, 720);
+    ctx.strokeStyle = '#7a5a28';
+    ctx.lineWidth = 1.5;
+    for (var i = 0; i < 15; i++) {
+      ctx.beginPath(); ctx.moveTo(pos(i), pos(0)); ctx.lineTo(pos(i), pos(14)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pos(0), pos(i)); ctx.lineTo(pos(14), pos(i)); ctx.stroke();
+    }
+    // 星位
+    ctx.fillStyle = '#7a5a28';
+    [3, 7, 11].forEach(function (x) {
+      [3, 7, 11].forEach(function (y) {
+        ctx.beginPath(); ctx.arc(pos(x), pos(y), 5, 0, Math.PI * 2); ctx.fill();
+      });
+    });
+    // 获胜连线
+    if (state.winLine && state.winLine.length) {
+      var a = state.winLine[0], b = state.winLine[state.winLine.length - 1];
+      ctx.strokeStyle = '#d63a26';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(pos(a.x), pos(a.y)); ctx.lineTo(pos(b.x), pos(b.y)); ctx.stroke();
+    }
+    for (var y = 0; y < 15; y++) {
+      for (var x = 0; x < 15; x++) {
+        var v = state.board[L.idx(x, y)];
+        if (!v) continue;
+        var g = ctx.createRadialGradient(pos(x) - 6, pos(y) - 6, 3, pos(x), pos(y), CELL * 0.46);
+        if (v === L.BLACK) { g.addColorStop(0, '#666'); g.addColorStop(1, '#111'); }
+        else { g.addColorStop(0, '#fff'); g.addColorStop(1, '#cfc8b8'); }
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(pos(x), pos(y), CELL * 0.46, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    if (state.lastMove && !state.winner) {
+      ctx.strokeStyle = '#d63a26';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(pos(state.lastMove.x), pos(state.lastMove.y), CELL * 0.2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    undoBtn.disabled = history.length === 0 || aiThinking;
+  }
+
+  function setStatus() {
+    if (state.winner === L.BLACK) statusEl.textContent = '🎉 你赢了！五子连珠';
+    else if (state.winner === L.WHITE) statusEl.textContent = '电脑赢了，再来一局？';
+    else if (state.winner === 'draw') statusEl.textContent = '棋盘下满，和棋';
+    else if (aiThinking) statusEl.textContent = '电脑思考中…';
+    else statusEl.textContent = '轮到你落子（黑）· 第 ' + (state.moveCount + 1) + ' 手';
+  }
+
+  function render() { draw(); setStatus(); }
+
+  function aiMove() {
+    if (state.winner) { aiThinking = false; render(); return; }
+    var m = L.chooseAiMove(state, L.WHITE);
+    if (m) {
+      history.push(state);
+      state = L.applyMove(state, m.x, m.y);
+    }
+    aiThinking = false;
+    render();
+  }
+
+  canvas.addEventListener('pointerdown', function (ev) {
+    if (aiThinking || state.winner || state.turn !== L.BLACK) return;
+    var rect = canvas.getBoundingClientRect();
+    var scale = 720 / rect.width;
+    var px = (ev.clientX - rect.left) * scale;
+    var py = (ev.clientY - rect.top) * scale;
+    var x = Math.round((px - PAD) / CELL);
+    var y = Math.round((py - PAD) / CELL);
+    if (!L.isLegalMove(state, x, y)) return;
+    history.push(state);
+    state = L.applyMove(state, x, y);
+    render();
+    if (!state.winner) {
+      aiThinking = true;
+      setStatus();
+      setTimeout(aiMove, 320);
+    }
+  });
+
+  undoBtn.addEventListener('click', function () {
+    if (aiThinking || !history.length) return;
+    // 退回到玩家上一步之前（连退电脑一步）
+    state = history.pop();
+    if (state.turn === L.WHITE && history.length) state = history.pop();
+    render();
+  });
+
+  document.getElementById('btn-restart').addEventListener('click', function () {
+    state = L.createInitialState();
+    history = [];
+    aiThinking = false;
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

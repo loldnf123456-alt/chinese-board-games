@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>打仓鼠</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #1d2b26; color: #f2ead8; min-height: 100vh; -webkit-user-select: none; user-select: none; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 14px 12px 28px; }
+  header { display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 26px; letter-spacing: 3px; color: #e8c877; flex: 1; text-align: center; }
+  .home-link { color: #e8c877; text-decoration: none; font-size: 14px; white-space: nowrap; border: 1px solid #3a5245; border-radius: 10px; padding: 8px 10px; background: #26382f; }
+  .spacer { width: 74px; }
+  .scorebar { display: flex; gap: 10px; margin-top: 14px; }
+  .scorebox { flex: 1; background: #26382f; border: 1px solid #3a5245; border-radius: 12px; padding: 8px; text-align: center; }
+  .scorebox .label { font-size: 12px; color: #b9c4bb; }
+  .scorebox .value { font-size: 24px; font-weight: bold; color: #e8c877; font-variant-numeric: tabular-nums; }
+  #status { margin-top: 10px; text-align: center; font-size: 15px; min-height: 22px; }
+  .field { margin-top: 10px; background: linear-gradient(#3d6b35, #2c5226); border: 1px solid #3a5245; border-radius: 16px; padding: 18px 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 12px; }
+  .hole { position: relative; aspect-ratio: 1.15; cursor: pointer; }
+  .mound { position: absolute; left: 4%; right: 4%; bottom: 0; height: 46%; background: radial-gradient(ellipse at 50% 30%, #6b4a2a, #4a3018); border-radius: 50%; box-shadow: inset 0 8px 12px rgba(0,0,0,.55); }
+  .mole { position: absolute; left: 50%; bottom: 18%; transform: translate(-50%, 105%); font-size: clamp(44px, 15vw, 68px); line-height: 1; transition: transform .13s ease-out; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(0,0,0,.4)); }
+  .mole.up { transform: translate(-50%, 0); }
+  .mole.golden { filter: drop-shadow(0 0 12px gold); }
+  .mole.bonked { transform: translate(-50%, 30%) rotate(-14deg); }
+  .float-score { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); font-weight: bold; color: #ffd75e; font-size: 19px; pointer-events: none; animation: floatUp .7s ease-out forwards; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  .float-score.bad { color: #ff8a75; }
+  @keyframes floatUp { to { transform: translate(-50%, -34px); opacity: 0; } }
+  .controls { display: flex; gap: 10px; margin-top: 16px; }
+  .controls button { flex: 1; min-height: 50px; font-size: 17px; border-radius: 12px; border: 1px solid #b57e2e; background: #8a5a1d; color: #fff6e0; font-weight: bold; cursor: pointer; font-family: inherit; }
+  .tip { margin-top: 12px; text-align: center; font-size: 13px; color: #b9c4bb; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="home-link" href="../index.html">‹ 合集</a>
+    <h1>打 仓 鼠</h1>
+    <div class="spacer"></div>
+  </header>
+  <div class="scorebar">
+    <div class="scorebox"><div class="label">分数</div><div class="value" id="score">0</div></div>
+    <div class="scorebox"><div class="label">剩余秒数</div><div class="value" id="time">60</div></div>
+    <div class="scorebox"><div class="label">连击</div><div class="value" id="combo">0</div></div>
+    <div class="scorebox"><div class="label">最高</div><div class="value" id="best">0</div></div>
+  </div>
+  <div id="status">60 秒，敲中地鼠得分，金地鼠 30 分</div>
+  <div class="field" id="field"></div>
+  <div class="controls"><button id="btn-start">开始游戏</button></div>
+  <p class="tip">打中 +10、金地鼠 +30、打空 -2 并断连击；连击满 10 次额外 +20。越到后面地鼠冒得越快。</p>
+</div>
+<script src="logic.js"></script>
+<script>
+(function () {
+  var L = window.WhackLogic;
+  var fieldEl = document.getElementById('field');
+  var statusEl = document.getElementById('status');
+  var startBtn = document.getElementById('btn-start');
+  var state = L.createGame();
+  var timer = null;
+  var lastTs = null;
+  var best = 0;
+  try { best = +localStorage.getItem('whack-best') || 0; } catch (e) {}
+
+  var holeEls = [];
+  for (var i = 0; i < L.HOLES; i++) {
+    var hole = document.createElement('div');
+    hole.className = 'hole';
+    hole.innerHTML = '<div class="mole">🐹</div><div class="mound"></div>';
+    (function (idx) {
+      hole.addEventListener('pointerdown', function () { onWhack(idx); });
+    })(i);
+    fieldEl.appendChild(hole);
+    holeEls.push(hole);
+  }
+
+  function render() {
+    holeEls.forEach(function (holeEl, i) {
+      var moleEl = holeEl.querySelector('.mole');
+      var mole = state.moles[i];
+      moleEl.classList.toggle('up', !!mole);
+      moleEl.classList.toggle('golden', !!(mole && mole.golden));
+      moleEl.textContent = mole && mole.golden ? '🌟' : '🐹';
+    });
+    document.getElementById('score').textContent = state.score;
+    document.getElementById('time').textContent = Math.ceil(L.timeLeft(state) / 1000);
+    document.getElementById('combo').textContent = state.combo;
+    if (state.score > best) {
+      best = state.score;
+      try { localStorage.setItem('whack-best', best); } catch (e) {}
+    }
+    document.getElementById('best').textContent = best;
+    if (state.status === 'over') {
+      statusEl.textContent = '⏰ 时间到！得分 ' + state.score + '，打中 ' + state.hits +
+        ' 只，最高连击 ' + state.bestCombo;
+      startBtn.textContent = '再来一局';
+    } else if (state.status === 'playing') {
+      startBtn.textContent = '重新开始';
+    }
+  }
+
+  function floatScore(hole, text, bad) {
+    var el = document.createElement('div');
+    el.className = 'float-score' + (bad ? ' bad' : '');
+    el.textContent = text;
+    holeEls[hole].appendChild(el);
+    setTimeout(function () { el.remove(); }, 720);
+  }
+
+  function onWhack(hole) {
+    if (state.status !== 'playing') return;
+    var r = L.whack(state, hole);
+    state = r.state;
+    if (r.result === 'hit' || r.result === 'golden') {
+      floatScore(hole, '+' + r.gained, false);
+      var moleEl = holeEls[hole].querySelector('.mole');
+      moleEl.classList.add('bonked');
+      setTimeout(function () { moleEl.classList.remove('bonked'); }, 160);
+      statusEl.textContent = r.result === 'golden' ? '🌟 金地鼠！+30' : '打中了！连击 ' + state.combo;
+    } else if (r.result === 'miss') {
+      floatScore(hole, '-2', true);
+      statusEl.textContent = '打空了，连击中断';
+    }
+    render();
+  }
+
+  function loop(ts) {
+    if (state.status !== 'playing') { timer = null; render(); return; }
+    if (lastTs === null) lastTs = ts;
+    var dt = Math.min(100, ts - lastTs);
+    lastTs = ts;
+    state = L.tick(state, dt);
+    render();
+    timer = requestAnimationFrame(loop);
+  }
+
+  startBtn.addEventListener('click', function () {
+    state = L.start(L.createGame());
+    lastTs = null;
+    statusEl.textContent = '地鼠冒头就敲！';
+    if (timer) cancelAnimationFrame(timer);
+    timer = requestAnimationFrame(loop);
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

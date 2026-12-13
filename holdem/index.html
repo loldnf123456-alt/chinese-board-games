@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>德州扑克 · 对战 3 个 AI</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #1d2b26; color: #f2ead8; min-height: 100vh; -webkit-user-select: none; user-select: none; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 14px 12px 28px; }
+  header { display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 26px; letter-spacing: 3px; color: #e8c877; flex: 1; text-align: center; }
+  .home-link { color: #e8c877; text-decoration: none; font-size: 14px; white-space: nowrap; border: 1px solid #3a5245; border-radius: 10px; padding: 8px 10px; background: #26382f; }
+  .spacer { width: 74px; }
+  #status { margin-top: 10px; text-align: center; font-size: 15px; min-height: 22px; }
+  .table { margin-top: 10px; background: radial-gradient(ellipse at center, #2e5a40 0%, #22452f 70%, #1a3524 100%); border: 6px solid #5a3d1e; border-radius: 90px; padding: 18px 14px; }
+  .seats-top { display: flex; justify-content: space-around; gap: 8px; }
+  .seat { text-align: center; min-width: 104px; }
+  .seat .name { font-size: 14px; font-weight: bold; }
+  .seat .stack { font-size: 13px; color: #e8c877; }
+  .seat .bet { font-size: 13px; color: #ffd75e; min-height: 18px; }
+  .seat .tag { display: inline-block; font-size: 11px; background: #e8c877; color: #3a2c10; border-radius: 8px; padding: 1px 7px; font-weight: bold; margin-left: 4px; }
+  .seat.folded { opacity: .45; }
+  .seat.acting .name { color: #ffd75e; }
+  .seat.winner .name { color: #5ed682; }
+  .cards { display: flex; gap: 4px; justify-content: center; margin-top: 4px; min-height: 52px; }
+  .card { width: 38px; height: 52px; border-radius: 5px; background: #fdfbf5; color: #222; border: 1px solid #c9c2ae; font-weight: bold; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+  .card.red { color: #c0392b; }
+  .card.down { background: repeating-linear-gradient(45deg, #8a2b20, #8a2b20 5px, #a03a2c 5px, #a03a2c 10px); border-color: #f2ead8; }
+  .card.big { width: 46px; height: 64px; font-size: 19px; }
+  .board-area { text-align: center; margin: 14px 0; }
+  .pot { font-size: 17px; font-weight: bold; color: #ffd75e; min-height: 24px; }
+  .board-cards { display: flex; gap: 6px; justify-content: center; margin-top: 6px; min-height: 64px; }
+  .board-cards .slot { width: 46px; height: 64px; border-radius: 5px; border: 2px dashed rgba(242,234,216,.35); }
+  .seat-me { margin-top: 6px; }
+  .actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .actions button { flex: 1 1 70px; min-height: 48px; font-size: 16px; border-radius: 12px; border: 1px solid #3a5245; background: #26382f; color: #f2ead8; cursor: pointer; font-family: inherit; }
+  .actions button:disabled { opacity: .4; }
+  .actions button.primary { background: #8a5a1d; border-color: #b57e2e; color: #fff6e0; font-weight: bold; }
+  .raise-row { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+  .raise-row input[type=range] { flex: 1; accent-color: #e8c877; height: 32px; }
+  .raise-row .amount { min-width: 86px; text-align: center; font-weight: bold; color: #e8c877; font-size: 17px; }
+  .hidden { display: none !important; }
+  .tip { margin-top: 12px; text-align: center; font-size: 13px; color: #b9c4bb; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="home-link" href="../index.html">‹ 合集</a>
+    <h1>德州扑克</h1>
+    <div class="spacer"></div>
+  </header>
+  <div id="status">你对 3 个 AI，起始筹码 1000，盲注 10/20</div>
+  <div class="table">
+    <div class="seats-top" id="seats-top"></div>
+    <div class="board-area">
+      <div class="pot" id="pot"></div>
+      <div class="board-cards" id="board-cards"></div>
+    </div>
+    <div class="seat seat-me" id="seat-me"></div>
+  </div>
+  <div class="raise-row hidden" id="raise-row">
+    <input type="range" id="raise-slider" step="10">
+    <div class="amount" id="raise-amount"></div>
+  </div>
+  <div class="actions">
+    <button id="btn-fold">弃牌</button>
+    <button id="btn-check-call">让牌</button>
+    <button id="btn-raise">加注</button>
+    <button id="btn-allin">全下</button>
+    <button id="btn-next" class="primary hidden">下一手</button>
+  </div>
+  <p class="tip">完整四轮下注与边池结算。AI 输光自动补码，你输光点下一手也会补到 1000。</p>
+</div>
+<script src="logic.js"></script>
+<script>
+(function () {
+  var L = window.HoldemLogic;
+  var NAMES = ['你', 'AI·阿强', 'AI·小美', 'AI·老陈'];
+  var RANK_TEXT = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+  var state = L.startHand(L.createTable());
+  var aiTimer = null;
+  var lastAction = ['', '', '', ''];
+
+  function cardEl(card, faceDown, big) {
+    var el = document.createElement('div');
+    el.className = 'card' + (big ? ' big' : '') + (faceDown ? ' down' : (card.s === 1 || card.s === 3 ? ' red' : ''));
+    if (!faceDown) el.textContent = (RANK_TEXT[card.r] || card.r) + L.SUITS[card.s];
+    return el;
+  }
+
+  function seatHtml(seat) {
+    var p = state.players[seat];
+    var showdown = state.street === 'showdown';
+    var reveal = seat === 0 || (showdown && !p.folded && state.board.length === 5);
+    var tags = '';
+    if (state.button === seat) tags += '<span class="tag">庄</span>';
+    if (p.allIn && !p.folded) tags += '<span class="tag">全下</span>';
+    var winner = state.winners.some(function (w) { return w.player === seat; });
+    var cls = 'seat' + (p.folded ? ' folded' : '') + (state.toAct === seat ? ' acting' : '') + (winner ? ' winner' : '');
+    var betText = p.folded ? '已弃牌' : (p.bet > 0 ? '下注 ' + p.bet : (lastAction[seat] || ''));
+    if (winner) {
+      var total = state.winners.filter(function (w) { return w.player === seat; })
+        .reduce(function (n, w) { return n + w.amount; }, 0);
+      betText = '🏆 赢 ' + total;
+    }
+    return '<div class="' + cls + '">' +
+      '<div class="name">' + NAMES[seat] + tags + '</div>' +
+      '<div class="cards" data-seat="' + seat + '"></div>' +
+      '<div class="stack">筹码 ' + p.stack + '</div>' +
+      '<div class="bet">' + betText + '</div></div>';
+  }
+
+  function render() {
+    var top = document.getElementById('seats-top');
+    top.innerHTML = seatHtml(1) + seatHtml(2) + seatHtml(3);
+    document.getElementById('seat-me').outerHTML =
+      '<div class="seat seat-me" id="seat-me">' + seatHtml(0).replace(/^<div class="seat[^"]*">/, '').replace(/<\/div>$/, '') + '</div>';
+    document.querySelectorAll('.cards').forEach(function (box) {
+      var seat = +box.dataset.seat;
+      var p = state.players[seat];
+      var showdown = state.street === 'showdown';
+      var reveal = seat === 0 || (showdown && !p.folded && state.board.length === 5);
+      p.hole.forEach(function (card) {
+        box.appendChild(cardEl(card, !reveal, seat === 0));
+      });
+    });
+    var boardEl = document.getElementById('board-cards');
+    boardEl.innerHTML = '';
+    for (var i = 0; i < 5; i++) {
+      if (state.board[i]) boardEl.appendChild(cardEl(state.board[i], false, true));
+      else {
+        var slot = document.createElement('div');
+        slot.className = 'slot';
+        boardEl.appendChild(slot);
+      }
+    }
+    var streetNames = { preflop: '翻牌前', flop: '翻牌圈', turn: '转牌圈', river: '河牌圈', showdown: '摊牌' };
+    document.getElementById('pot').textContent =
+      '底池 ' + L.potTotal(state) + ' · ' + (streetNames[state.street] || '');
+
+    var myTurn = state.toAct === 0 && state.street !== 'showdown';
+    var legal = myTurn ? L.legalActions(state, 0) : null;
+    var foldBtn = document.getElementById('btn-fold');
+    var ccBtn = document.getElementById('btn-check-call');
+    var raiseBtn = document.getElementById('btn-raise');
+    var allinBtn = document.getElementById('btn-allin');
+    var nextBtn = document.getElementById('btn-next');
+    var raiseRow = document.getElementById('raise-row');
+    foldBtn.disabled = !myTurn;
+    ccBtn.disabled = !myTurn;
+    raiseBtn.disabled = !myTurn || !legal.canRaise;
+    allinBtn.disabled = !myTurn || !legal.canRaise;
+    nextBtn.classList.toggle('hidden', state.street !== 'showdown');
+    foldBtn.classList.toggle('hidden', state.street === 'showdown');
+    ccBtn.classList.toggle('hidden', state.street === 'showdown');
+    raiseBtn.classList.toggle('hidden', state.street === 'showdown');
+    allinBtn.classList.toggle('hidden', state.street === 'showdown');
+    if (myTurn) {
+      ccBtn.textContent = legal.canCheck ? '让牌' : '跟注 ' + legal.callAmount;
+      if (legal.canRaise) {
+        raiseRow.classList.remove('hidden');
+        var slider = document.getElementById('raise-slider');
+        slider.min = legal.minRaiseTo;
+        slider.max = legal.maxRaiseTo;
+        if (+slider.value < legal.minRaiseTo || +slider.value > legal.maxRaiseTo) {
+          slider.value = legal.minRaiseTo;
+        }
+        document.getElementById('raise-amount').textContent = '加到 ' + slider.value;
+      } else {
+        raiseRow.classList.add('hidden');
+      }
+    } else {
+      raiseRow.classList.add('hidden');
+    }
+
+    var statusEl = document.getElementById('status');
+    if (state.street === 'showdown') {
+      statusEl.textContent = state.winners.map(function (w) {
+        return NAMES[w.player] + ' 赢 ' + w.amount + '（' + w.handName + '）';
+      }).join('；');
+    } else if (myTurn) {
+      statusEl.textContent = '轮到你行动';
+    } else {
+      statusEl.textContent = NAMES[state.toAct] + ' 思考中…';
+    }
+  }
+
+  function describe(seat, action, before) {
+    var legal = L.legalActions(before, seat);
+    if (action.type === 'fold') return '弃牌';
+    if (action.type === 'check') return '让牌';
+    if (action.type === 'call') return '跟注 ' + legal.callAmount;
+    if (action.type === 'allin') return '全下 ' + legal.maxRaiseTo;
+    return '加注到 ' + action.amount;
+  }
+
+  function doAction(seat, action) {
+    var before = state;
+    var next = L.applyAction(state, seat, action);
+    if (!next) return false;
+    lastAction[seat] = describe(seat, action, before);
+    if (next.street !== before.street) lastAction = ['', '', '', ''];
+    state = next;
+    render();
+    scheduleAi();
+    return true;
+  }
+
+  function scheduleAi() {
+    if (aiTimer) clearTimeout(aiTimer);
+    if (state.street === 'showdown' || state.toAct <= 0) return;
+    aiTimer = setTimeout(function () {
+      var seat = state.toAct;
+      doAction(seat, L.chooseAiAction(state, seat));
+    }, 750);
+  }
+
+  document.getElementById('btn-fold').addEventListener('click', function () { doAction(0, { type: 'fold' }); });
+  document.getElementById('btn-check-call').addEventListener('click', function () {
+    var legal = L.legalActions(state, 0);
+    doAction(0, { type: legal.canCheck ? 'check' : 'call' });
+  });
+  document.getElementById('btn-raise').addEventListener('click', function () {
+    doAction(0, { type: 'raise', amount: +document.getElementById('raise-slider').value });
+  });
+  document.getElementById('btn-allin').addEventListener('click', function () { doAction(0, { type: 'allin' }); });
+  document.getElementById('raise-slider').addEventListener('input', function () {
+    document.getElementById('raise-amount').textContent = '加到 ' + this.value;
+  });
+  document.getElementById('btn-next').addEventListener('click', function () {
+    lastAction = ['', '', '', ''];
+    state = L.startHand(state);
+    render();
+    scheduleAi();
+  });
+
+  render();
+  scheduleAi();
+})();
+</script>
+</body>
+</html>

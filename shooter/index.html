@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>打飞机</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #1d2b26; color: #f2ead8; min-height: 100vh; -webkit-user-select: none; user-select: none; }
+  .wrap { max-width: 440px; margin: 0 auto; padding: 14px 12px 28px; }
+  header { display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 26px; letter-spacing: 3px; color: #e8c877; flex: 1; text-align: center; }
+  .home-link { color: #e8c877; text-decoration: none; font-size: 14px; white-space: nowrap; border: 1px solid #3a5245; border-radius: 10px; padding: 8px 10px; background: #26382f; }
+  .spacer { width: 74px; }
+  .scorebar { display: flex; gap: 10px; margin-top: 14px; }
+  .scorebox { flex: 1; background: #26382f; border: 1px solid #3a5245; border-radius: 12px; padding: 8px; text-align: center; }
+  .scorebox .label { font-size: 12px; color: #b9c4bb; }
+  .scorebox .value { font-size: 21px; font-weight: bold; color: #e8c877; font-variant-numeric: tabular-nums; }
+  #status { margin-top: 10px; text-align: center; font-size: 15px; min-height: 22px; }
+  .board-box { margin-top: 10px; background: #0d1526; border: 1px solid #3a5245; border-radius: 14px; padding: 6px; }
+  canvas { display: block; width: 100%; height: auto; touch-action: none; border-radius: 8px; }
+  .controls { display: flex; gap: 10px; margin-top: 14px; }
+  .controls button { flex: 1; min-height: 50px; font-size: 17px; border-radius: 12px; border: 1px solid #3a5245; background: #26382f; color: #f2ead8; cursor: pointer; font-family: inherit; }
+  .controls button.primary { background: #8a5a1d; border-color: #b57e2e; color: #fff6e0; font-weight: bold; }
+  .tip { margin-top: 12px; text-align: center; font-size: 13px; color: #b9c4bb; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="home-link" href="../index.html">‹ 合集</a>
+    <h1>打 飞 机</h1>
+    <div class="spacer"></div>
+  </header>
+  <div class="scorebar">
+    <div class="scorebox"><div class="label">分数</div><div class="value" id="score">0</div></div>
+    <div class="scorebox"><div class="label">生命</div><div class="value" id="lives">❤️❤️❤️</div></div>
+    <div class="scorebox"><div class="label">波次</div><div class="value" id="wave">1</div></div>
+    <div class="scorebox"><div class="label">最高</div><div class="value" id="best">0</div></div>
+  </div>
+  <div id="status">方向键移动，或按住拖动战机，自动开火</div>
+  <div class="board-box"><canvas id="board" width="720" height="1080"></canvas></div>
+  <div class="controls">
+    <button id="btn-toggle" class="primary">开始游戏</button>
+  </div>
+  <p class="tip">侦察机 100 分、摇摆机 200 分、会射击的炮舰 500 分。捡到 ⭐ 变双发，受伤掉回单发。波次越高敌机越密越快。</p>
+</div>
+<script src="logic.js"></script>
+<script>
+(function () {
+  var L = window.ShooterLogic;
+  var canvas = document.getElementById('board');
+  var ctx = canvas.getContext('2d');
+  var S = 2; // 逻辑坐标放大倍数
+  var state = L.createGame();
+  var keys = {};
+  var touchTarget = null;
+  var raf = null;
+  var lastTs = null;
+  var stars = [];
+  for (var i = 0; i < 70; i++) {
+    stars.push({ x: Math.random() * L.W, y: Math.random() * L.H, v: 30 + Math.random() * 90 });
+  }
+  var best = 0;
+  try { best = +localStorage.getItem('shooter-best') || 0; } catch (e) {}
+
+  function drawPlane(x, y, scale, color, flip) {
+    ctx.save();
+    ctx.translate(x * S, y * S);
+    ctx.scale(scale * S, (flip ? -scale : scale) * S);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, -16);
+    ctx.lineTo(4, -4);
+    ctx.lineTo(16, 8);
+    ctx.lineTo(16, 13);
+    ctx.lineTo(5, 10);
+    ctx.lineTo(4, 15);
+    ctx.lineTo(-4, 15);
+    ctx.lineTo(-5, 10);
+    ctx.lineTo(-16, 13);
+    ctx.lineTo(-16, 8);
+    ctx.lineTo(-4, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function draw(dt) {
+    ctx.fillStyle = '#0d1526';
+    ctx.fillRect(0, 0, 720, 1080);
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    stars.forEach(function (star) {
+      if (state.status === 'playing') {
+        star.y += star.v * dt;
+        if (star.y > L.H) { star.y = 0; star.x = Math.random() * L.W; }
+      }
+      ctx.fillRect(star.x * S, star.y * S, 2.4, 2.4);
+    });
+    // 强化道具
+    ctx.font = '34px sans-serif';
+    ctx.textAlign = 'center';
+    state.powerups.forEach(function (p) { ctx.fillText('⭐', p.x * S, p.y * S + 12); });
+    // 敌机
+    state.enemies.forEach(function (e) {
+      var color = e.type === 'gunship' ? '#c0392b' : e.type === 'weaver' ? '#e67e22' : '#95a5a6';
+      drawPlane(e.x, e.y, e.type === 'gunship' ? 1.35 : 1, color, true);
+      if (e.maxHp > 1) {
+        ctx.fillStyle = 'rgba(255,255,255,.25)';
+        ctx.fillRect((e.x - 16) * S, (e.y - e.r - 9) * S, 32 * S, 4 * S);
+        ctx.fillStyle = '#5ed682';
+        ctx.fillRect((e.x - 16) * S, (e.y - e.r - 9) * S, 32 * S * e.hp / e.maxHp, 4 * S);
+      }
+    });
+    // 子弹
+    ctx.fillStyle = '#ffd75e';
+    state.bullets.forEach(function (b) {
+      ctx.fillRect((b.x - 2) * S, (b.y - 7) * S, 4 * S, 12 * S);
+    });
+    ctx.fillStyle = '#ff6b6b';
+    state.enemyBullets.forEach(function (b) {
+      ctx.beginPath(); ctx.arc(b.x * S, b.y * S, 4.5 * S, 0, Math.PI * 2); ctx.fill();
+    });
+    // 玩家（无敌时闪烁）
+    var blink = state.player.invincible > 0 && Math.floor(state.time * 12) % 2 === 0;
+    if (!blink && state.status !== 'over') {
+      drawPlane(state.player.x, state.player.y, 1.1, '#4da3ff', false);
+      ctx.fillStyle = 'rgba(255,180,60,.9)';
+      ctx.beginPath();
+      ctx.moveTo((state.player.x - 4) * S, (state.player.y + 16) * S);
+      ctx.lineTo(state.player.x * S, (state.player.y + 24 + Math.random() * 6) * S);
+      ctx.lineTo((state.player.x + 4) * S, (state.player.y + 16) * S);
+      ctx.closePath(); ctx.fill();
+    }
+    document.getElementById('score').textContent = state.score;
+    document.getElementById('lives').textContent = '❤️'.repeat(Math.max(0, state.lives)) || '—';
+    document.getElementById('wave').textContent = state.wave;
+    if (state.score > best) {
+      best = state.score;
+      try { localStorage.setItem('shooter-best', best); } catch (e) {}
+    }
+    document.getElementById('best').textContent = best;
+    var statusEl = document.getElementById('status');
+    var btn = document.getElementById('btn-toggle');
+    if (state.status === 'over') {
+      statusEl.textContent = '💥 战机坠毁！得分 ' + state.score + '，击毁 ' + state.kills + ' 架';
+      btn.textContent = '再来一局';
+    } else if (state.status === 'playing') {
+      statusEl.textContent = raf ? '躲开敌弹，击毁敌机！' : '已暂停';
+      btn.textContent = raf ? '暂停' : '继续';
+    } else {
+      btn.textContent = '开始游戏';
+    }
+  }
+
+  function currentInput() {
+    if (touchTarget) return { targetX: touchTarget.x, targetY: touchTarget.y - 46 };
+    var dx = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
+    var dy = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0);
+    return { dx: dx, dy: dy };
+  }
+
+  function loop(ts) {
+    if (lastTs === null) lastTs = ts;
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    state = L.tick(state, dt, currentInput());
+    draw(dt);
+    if (state.status === 'playing') raf = requestAnimationFrame(loop);
+    else { raf = null; draw(0); }
+  }
+
+  function startLoop() {
+    if (raf) return;
+    lastTs = null;
+    raf = requestAnimationFrame(loop);
+  }
+
+  document.getElementById('btn-toggle').addEventListener('click', function () {
+    if (state.status === 'over' || state.status === 'ready') {
+      state = L.start(L.createGame());
+      startLoop();
+    } else if (raf) {
+      cancelAnimationFrame(raf);
+      raf = null;
+      draw(0);
+    } else {
+      startLoop();
+    }
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(ev.key)) ev.preventDefault();
+    keys[ev.key] = true;
+    if (state.status === 'ready' && ev.key.indexOf('Arrow') === 0) {
+      state = L.start(state);
+      startLoop();
+    }
+  });
+  document.addEventListener('keyup', function (ev) { keys[ev.key] = false; });
+
+  function toLogical(ev) {
+    var rect = canvas.getBoundingClientRect();
+    return {
+      x: (ev.clientX - rect.left) / rect.width * L.W,
+      y: (ev.clientY - rect.top) / rect.height * L.H
+    };
+  }
+  canvas.addEventListener('pointerdown', function (ev) {
+    touchTarget = toLogical(ev);
+    if (state.status === 'ready') { state = L.start(state); startLoop(); }
+  });
+  canvas.addEventListener('pointermove', function (ev) {
+    if (touchTarget) touchTarget = toLogical(ev);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (name) {
+    canvas.addEventListener(name, function () { touchTarget = null; });
+  });
+
+  draw(0);
+})();
+</script>
+</body>
+</html>
