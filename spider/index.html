@@ -32,7 +32,18 @@
   .card + .card { margin-top: -82%; }
   .card.down { background: repeating-linear-gradient(45deg, #8a2b20, #8a2b20 6px, #a03a2c 6px, #a03a2c 12px); border-color: #f2ead8; cursor: default; }
   .card.red { color: #c0392b; }
-  .card.selected { outline: 3px solid #e8c877; outline-offset: -1px; z-index: 2; }
+  .card.selected { outline: 3px solid #e8c877; outline-offset: -1px; z-index: 2; transform: translateY(-4px); box-shadow: 0 8px 16px rgba(0,0,0,.45), 0 0 0 2px rgba(232,200,119,.35); }
+  .card { background: linear-gradient(145deg,#fffef8,#f3ead2); box-shadow: 0 2px 5px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.8); transition: transform .16s ease, box-shadow .16s ease; overflow: hidden; }
+  .card .corner { position:absolute; top:2px; left:3px; line-height:1; text-align:center; z-index:2; }
+  .card .corner b { display:block; font-size:1.02em; }
+  .card .corner i { font-style:normal; font-size:.82em; }
+  .card .pip { position:absolute; inset:18% 8% 5%; display:flex; align-items:center; justify-content:center; font-size:clamp(24px,6.2vw,42px); line-height:1; opacity:.92; text-shadow:0 2px 2px rgba(0,0,0,.14); }
+  .card.face .pip { inset:20% 12% 8%; border:1px solid currentColor; border-radius:5px; background:linear-gradient(160deg,rgba(232,200,119,.34),rgba(255,255,255,.15)); font-family:Georgia,serif; font-size:clamp(22px,5.6vw,38px); }
+  .card.face::after { content:attr(data-face); position:absolute; right:3px; bottom:1px; font-size:.72em; opacity:.75; }
+  .card.down { background: radial-gradient(circle at 50% 42%,rgba(255,225,160,.32),transparent 34%), repeating-linear-gradient(45deg,#7e241b 0 6px,#a83a2b 6px 12px); box-shadow:inset 0 0 0 3px #f7ead0, inset 0 0 0 5px rgba(126,36,27,.75),0 2px 5px rgba(0,0,0,.35); }
+  .stock { background: radial-gradient(circle at 50% 42%,rgba(255,225,160,.35),transparent 36%), repeating-linear-gradient(45deg,#7e241b 0 6px,#a83a2b 6px 12px); box-shadow:inset 0 0 0 3px #f7ead0,0 5px 12px rgba(0,0,0,.4); }
+  .pile.hint-target { outline:3px solid #5ed682; outline-offset:2px; border-radius:8px; animation:pilePulse .7s ease-in-out infinite alternate; }
+  @keyframes pilePulse { to { box-shadow:0 0 18px rgba(94,214,130,.75); } }
   .controls { display: flex; gap: 10px; margin-top: 16px; }
   .controls button { flex: 1; min-height: 46px; font-size: 15px; border-radius: 12px; border: 1px solid #3a5245; background: #26382f; color: #f2ead8; cursor: pointer; font-family: inherit; }
   .controls button:disabled { opacity: .45; }
@@ -71,6 +82,7 @@
   </div>
   <p class="tip">同花色 K→A 连成一组自动收走，收满 8 组获胜。双击牌可自动移到合适位置。</p>
 </div>
+<script src="../shared/celebrate.js"></script>
 <script src="logic.js"></script>
 <script>
 (function () {
@@ -98,8 +110,12 @@
       pileEl.addEventListener('click', function () { onPileClick(p); });
       pile.forEach(function (card, i) {
         var el = document.createElement('div');
-        el.className = 'card' + (!card.up ? ' down' : (card.s === 1 || card.s === 3 ? ' red' : ''));
-        if (card.up) el.textContent = cardText(card);
+        el.className = 'card' + (!card.up ? ' down' : (card.s === 1 || card.s === 3 ? ' red' : '')) + (card.up && card.r >= 11 ? ' face' : '');
+        if (card.up) {
+          var rank = RANK_TEXT[card.r] || card.r, suit = L.SUITS[card.s];
+          el.dataset.face = card.r === 11 ? '♞' : card.r === 12 ? '♛' : card.r === 13 ? '♚' : '';
+          el.innerHTML = '<span class="corner"><b>' + rank + '</b><i>' + suit + '</i></span><span class="pip">' + (card.r >= 11 ? rank : suit) + '</span>';
+        }
         if (selected && selected.from === p && i >= selected.index) el.classList.add('selected');
         el.addEventListener('click', function (ev) {
           ev.stopPropagation();
@@ -121,7 +137,7 @@
     stockEl.textContent = state.stock.length || '';
     stockEl.classList.toggle('empty', state.stock.length === 0);
     document.getElementById('btn-undo').disabled = history.length === 0;
-    if (state.status === 'won') statusEl.textContent = '🎉 全部收完，你赢了！得分 ' + state.score;
+    if (state.status === 'won') { statusEl.textContent = '🎉 全部收完，你赢了！得分 ' + state.score; if (!render.celebrated) { render.celebrated = true; setTimeout(function(){ window.celebrateCats && celebrateCats('🎉 蜘蛛纸牌通关！','八组全部收完，得分 ' + state.score); }, 350); } } else render.celebrated = false;
   }
 
   function pushHistory() {

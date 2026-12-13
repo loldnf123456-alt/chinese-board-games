@@ -67,7 +67,12 @@
   .card.red { color: #d32f2f; }
   .card .corner { position: absolute; top: 2px; left: 3px; line-height: 1.05; text-align: center; font-weight: 700; }
   .card .corner .rank { display: block; }
-  .card .bigsuit { position: absolute; right: 3px; bottom: 1px; opacity: .85; }
+  .card .bigsuit { position: absolute; inset: 22% 6% 4%; display:flex; align-items:center; justify-content:center; opacity:.94; text-shadow:0 2px 2px rgba(0,0,0,.16); }
+  .card { background:linear-gradient(145deg,#fffef8,#f3ead2); overflow:hidden; box-shadow:0 3px 8px rgba(0,0,0,.42),inset 0 0 0 1px rgba(255,255,255,.85); }
+  .card.face .bigsuit { inset:24% 14% 8%; border:1px solid currentColor; border-radius:5px; background:linear-gradient(160deg,rgba(232,200,119,.38),rgba(255,255,255,.14)); font-family:Georgia,serif; font-weight:900; }
+  .card.back { background:radial-gradient(circle at 50% 42%,rgba(190,225,255,.38),transparent 35%),repeating-linear-gradient(45deg,#12579f 0 5px,#0d47a1 5px 10px); box-shadow:inset 0 0 0 3px #e3f2fd,0 3px 8px rgba(0,0,0,.42); }
+  .played .card,#myPlayed .card { animation:cardPlay .24s ease both; }
+  @keyframes cardPlay { from { opacity:0; transform:translateY(14px) rotate(-3deg) scale(.92); } }
   .card.joker-big { background: linear-gradient(160deg, #e53935, #8e1414); color: #fff; border-color: #7f1010; }
   .card.joker-small { background: linear-gradient(160deg, #37474f, #102027); color: #eceff1; border-color: #102027; }
   .card .joker-text { writing-mode: vertical-rl; font-weight: 800; letter-spacing: 3px; position: absolute; top: 5px; left: 4px; }
@@ -78,7 +83,7 @@
   .card.mini { width: 30px; height: 42px; font-size: 12px; }
   .card.mini .corner .rank { font-size: 12px; }
   .card.mini .corner .suit { font-size: 10px; }
-  .card.mini .bigsuit { font-size: 14px; }
+  .card.mini .bigsuit { font-size: 19px; }
   .card.mini .joker-text { font-size: 11px; }
   .card.back.mini { width: 30px; height: 42px; }
   .card.back.tiny { width: 20px; height: 30px; border-width: 1px; border-radius: 3px; position: absolute; top: 2px; }
@@ -174,6 +179,7 @@
   <div id="modal"></div>
 </div>
 
+<script src="../shared/celebrate.js"></script>
 <script src="logic.js"></script>
 <script>
 'use strict';
@@ -207,10 +213,11 @@ function cardHTML(card, cls) {
   }
   var red = DDZ.isRed(card) ? ' red' : '';
   var suit = DDZ.SUITS[card.suit];
-  return '<div class="card' + red + ' ' + cls + '">' +
+  var face = card.rank >= 11 && card.rank <= 13;
+  return '<div class="card' + red + (face ? ' face' : '') + ' ' + cls + '">' +
     '<span class="corner"><span class="rank">' + DDZ.rankLabel(card.rank) + '</span>' +
     '<span class="suit">' + suit + '</span></span>' +
-    '<span class="bigsuit">' + suit + '</span></div>';
+    '<span class="bigsuit">' + (face ? DDZ.rankLabel(card.rank) : suit) + '</span></div>';
 }
 function miniCards(cards) {
   return cards.map(function (c) { return cardHTML(c, 'mini'); }).join('');
@@ -557,6 +564,7 @@ function showResult() {
     rows +
     '<button type="button" class="btn primary" id="againBtn">再来一局</button>';
   $('overlay').className = 'show';
+  if (mode !== 'aivai' && playerWin) setTimeout(function(){ window.celebrateCats && celebrateCats('🎉 斗地主获胜！','五只小花猫跳起来啦'); }, 450);
   $('againBtn').addEventListener('click', function () {
     hideModal();
     if (mode === 'aivai') autoPlay = true;   // 观战再来一局直接开打

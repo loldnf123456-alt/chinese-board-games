@@ -28,6 +28,15 @@
   .card.red { color: #c0392b; }
   .card.down { background: repeating-linear-gradient(45deg, #8a2b20, #8a2b20 5px, #a03a2c 5px, #a03a2c 10px); border-color: #f2ead8; }
   .card.big { width: 46px; height: 64px; font-size: 19px; }
+  .card { position:relative; overflow:hidden; background:linear-gradient(145deg,#fffef8,#f3ead2); box-shadow:0 3px 8px rgba(0,0,0,.42),inset 0 0 0 1px rgba(255,255,255,.85); animation:cardDeal .28s ease both; }
+  .card .corner { position:absolute; top:2px; left:3px; line-height:1; text-align:center; font-size:.78em; z-index:2; }
+  .card .corner b,.card .corner i { display:block; font-style:normal; }
+  .card .pip { font-size:1.65em; line-height:1; text-shadow:0 2px 2px rgba(0,0,0,.16); }
+  .card.face .pip { width:72%; height:68%; display:flex; align-items:center; justify-content:center; border:1px solid currentColor; border-radius:5px; background:linear-gradient(160deg,rgba(232,200,119,.38),rgba(255,255,255,.14)); font-family:Georgia,serif; }
+  .card.down { background:radial-gradient(circle at 50% 42%,rgba(255,225,160,.34),transparent 35%),repeating-linear-gradient(45deg,#7e241b 0 5px,#a83a2b 5px 10px); box-shadow:inset 0 0 0 3px #f7ead0,0 3px 8px rgba(0,0,0,.42); }
+  .seat.winner .card { box-shadow:0 0 0 2px #5ed682,0 0 18px rgba(94,214,130,.8); }
+  .pot { text-shadow:0 2px 8px rgba(0,0,0,.55); }
+  @keyframes cardDeal { from { opacity:0; transform:translateY(-12px) rotate(-4deg) scale(.9); } }
   .board-area { text-align: center; margin: 14px 0; }
   .pot { font-size: 17px; font-weight: bold; color: #ffd75e; min-height: 24px; }
   .board-cards { display: flex; gap: 6px; justify-content: center; margin-top: 6px; min-height: 64px; }
@@ -73,6 +82,7 @@
   </div>
   <p class="tip">完整四轮下注与边池结算。AI 输光自动补码，你输光点下一手也会补到 1000。</p>
 </div>
+<script src="../shared/celebrate.js"></script>
 <script src="logic.js"></script>
 <script>
 (function () {
@@ -85,8 +95,11 @@
 
   function cardEl(card, faceDown, big) {
     var el = document.createElement('div');
-    el.className = 'card' + (big ? ' big' : '') + (faceDown ? ' down' : (card.s === 1 || card.s === 3 ? ' red' : ''));
-    if (!faceDown) el.textContent = (RANK_TEXT[card.r] || card.r) + L.SUITS[card.s];
+    el.className = 'card' + (big ? ' big' : '') + (faceDown ? ' down' : (card.s === 1 || card.s === 3 ? ' red' : '')) + (!faceDown && card.r >= 11 && card.r <= 13 ? ' face' : '');
+    if (!faceDown) {
+      var rank = RANK_TEXT[card.r] || card.r, suit = L.SUITS[card.s];
+      el.innerHTML = '<span class="corner"><b>' + rank + '</b><i>' + suit + '</i></span><span class="pip">' + (card.r >= 11 && card.r <= 13 ? rank : suit) + '</span>';
+    }
     return el;
   }
 
@@ -177,6 +190,11 @@
 
     var statusEl = document.getElementById('status');
     if (state.street === 'showdown') {
+      var catKey = state.board.map(function(c){return c.r+'-'+c.s;}).join(',') + '|' + state.winners.map(function(w){return w.player+':'+w.amount;}).join(',');
+      if (state.winners.some(function(w){return w.player===0;}) && render.catKey !== catKey) {
+        render.catKey = catKey;
+        setTimeout(function(){ window.celebrateCats && celebrateCats('🎉 德州扑克获胜！','小花猫为你庆祝这一手'); }, 450);
+      }
       statusEl.textContent = state.winners.map(function (w) {
         return NAMES[w.player] + ' 赢 ' + w.amount + '（' + w.handName + '）';
       }).join('；');
