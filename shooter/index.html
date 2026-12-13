@@ -22,6 +22,11 @@
   .controls { display: flex; gap: 10px; margin-top: 14px; }
   .controls button { flex: 1; min-height: 50px; font-size: 17px; border-radius: 12px; border: 1px solid #3a5245; background: #26382f; color: #f2ead8; cursor: pointer; font-family: inherit; }
   .controls button.primary { background: #8a5a1d; border-color: #b57e2e; color: #fff6e0; font-weight: bold; }
+  .skillbar { display: flex; gap: 10px; margin-top: 10px; }
+  .skillbox { flex: 1; background: #26382f; border: 1px solid #3a5245; border-radius: 12px; padding: 7px 4px; text-align: center; font-size: 13px; color: #b9c4bb; }
+  .skillbox .v { font-size: 16px; font-weight: bold; color: #e8c877; }
+  #btn-bomb { flex: 1.2; min-height: 52px; font-size: 17px; font-weight: bold; border-radius: 12px; border: 1px solid #b57e2e; background: #8a5a1d; color: #fff6e0; cursor: pointer; font-family: inherit; }
+  #btn-bomb:disabled { opacity: .45; }
   .tip { margin-top: 12px; text-align: center; font-size: 13px; color: #b9c4bb; line-height: 1.6; }
 </style>
 </head>
@@ -40,10 +45,15 @@
   </div>
   <div id="status">方向键移动，或按住拖动战机，自动开火</div>
   <div class="board-box"><canvas id="board" width="720" height="1080"></canvas></div>
+  <div class="skillbar">
+    <div class="skillbox">主武器<div class="v" id="weapon">🔴散射 Lv1</div></div>
+    <div class="skillbox">副武器<div class="v" id="sub">无</div></div>
+    <button id="btn-bomb">💣 炸弹 ×3</button>
+  </div>
   <div class="controls">
     <button id="btn-toggle" class="primary">开始游戏</button>
   </div>
-  <p class="tip">侦察机 100 分、摇摆机 200 分、会射击的炮舰 500 分。捡到 ⭐ 变双发，受伤掉回单发。波次越高敌机越密越快。</p>
+  <p class="tip">🔴红=散射、🔵蓝=激光，同色拾取升级（上限 5 级），异色切换。M=直线导弹、H=追踪导弹，自动发射。空格/B 键放炸弹（全屏伤害+清弹幕），🛡️护盾抵挡一次伤害。每 5 波出 Boss，先打掉两侧炮塔减弹幕。受伤掉一级火力。</p>
 </div>
 <script src="logic.js"></script>
 <script>
@@ -97,10 +107,18 @@
       }
       ctx.fillRect(star.x * S, star.y * S, 2.4, 2.4);
     });
-    // 强化道具
-    ctx.font = '34px sans-serif';
+    // 道具
     ctx.textAlign = 'center';
-    state.powerups.forEach(function (p) { ctx.fillText('⭐', p.x * S, p.y * S + 12); });
+    state.powerups.forEach(function (p) {
+      var label = { red: ['🔴', '散'], blue: ['🔵', '激'], M: ['🟡', 'M'], H: ['🟢', 'H'], bomb: ['💣', ''], shield: ['🛡️', ''] }[p.kind] || ['⭐', ''];
+      ctx.font = '30px sans-serif';
+      ctx.fillText(label[0], p.x * S, p.y * S + 10);
+      if (label[1]) {
+        ctx.font = 'bold 20px sans-serif';
+        ctx.fillStyle = '#fff';
+        ctx.fillText(label[1], p.x * S, p.y * S + 8);
+      }
+    });
     // 敌机
     state.enemies.forEach(function (e) {
       var color = e.type === 'gunship' ? '#c0392b' : e.type === 'weaver' ? '#e67e22' : '#95a5a6';
@@ -112,10 +130,45 @@
         ctx.fillRect((e.x - 16) * S, (e.y - e.r - 9) * S, 32 * S * e.hp / e.maxHp, 4 * S);
       }
     });
+    // Boss
+    if (state.boss) {
+      var boss = state.boss;
+      drawPlane(boss.x, boss.y, 3.1, L.bossPhase(boss) === 2 ? '#8e1f1f' : '#c0392b', true);
+      boss.parts.forEach(function (pt) {
+        if (pt.hp <= 0) return;
+        drawPlane(boss.x + pt.dx, boss.y + pt.dy, 1.15, '#e67e22', true);
+        ctx.fillStyle = 'rgba(255,255,255,.25)';
+        ctx.fillRect((boss.x + pt.dx - 15) * S, (boss.y + pt.dy - pt.r - 8) * S, 30 * S, 4 * S);
+        ctx.fillStyle = '#5ed682';
+        ctx.fillRect((boss.x + pt.dx - 15) * S, (boss.y + pt.dy - pt.r - 8) * S, 30 * S * Math.max(0, pt.hp) / pt.maxHp, 4 * S);
+      });
+      // Boss 血条
+      ctx.fillStyle = 'rgba(0,0,0,.55)';
+      ctx.fillRect(14 * S, 10 * S, (L.W - 28) * S, 13 * S);
+      ctx.fillStyle = L.bossPhase(boss) === 2 ? '#ff4757' : '#e84118';
+      ctx.fillRect(15 * S, 11 * S, (L.W - 30) * S * Math.max(0, boss.hp) / boss.maxHp, 11 * S);
+      ctx.font = 'bold 19px sans-serif';
+      ctx.fillStyle = '#fff';
+      ctx.fillText('⚠️ BOSS Lv' + boss.level, L.W / 2 * S, 20.5 * S);
+    }
+    // 导弹
+    state.missiles.forEach(function (m) {
+      ctx.fillStyle = m.kind === 'M' ? '#f5cd30' : '#2ed573';
+      ctx.beginPath(); ctx.arc(m.x * S, m.y * S, 5 * S, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,140,0,.85)';
+      ctx.beginPath(); ctx.arc(m.x * S, (m.y + 8) * S, 3.4 * S, 0, Math.PI * 2); ctx.fill();
+    });
     // 子弹
     ctx.fillStyle = '#ffd75e';
     state.bullets.forEach(function (b) {
-      ctx.fillRect((b.x - 2) * S, (b.y - 7) * S, 4 * S, 12 * S);
+      if (b.kind === 'laser') {
+        ctx.fillStyle = '#39d5ff';
+        var wdt = 3 + state.player.weaponLevel * 1.6;
+        ctx.fillRect((b.x - wdt / 2) * S, (b.y - 13) * S, wdt * S, 24 * S);
+        ctx.fillStyle = '#ffd75e';
+      } else {
+        ctx.fillRect((b.x - 2) * S, (b.y - 7) * S, 4 * S, 12 * S);
+      }
     });
     ctx.fillStyle = '#ff6b6b';
     state.enemyBullets.forEach(function (b) {
@@ -132,7 +185,25 @@
       ctx.lineTo((state.player.x + 4) * S, (state.player.y + 16) * S);
       ctx.closePath(); ctx.fill();
     }
+    if (state.player.shield && state.status !== 'over') {
+      ctx.strokeStyle = 'rgba(80,200,255,.9)';
+      ctx.lineWidth = 3 * S;
+      ctx.beginPath();
+      ctx.arc(state.player.x * S, state.player.y * S, 24 * S, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (state.bombFlash > 0) {
+      ctx.fillStyle = 'rgba(255,240,200,' + Math.min(0.85, state.bombFlash * 2.2) + ')';
+      ctx.fillRect(0, 0, 720, 1080);
+    }
     document.getElementById('score').textContent = state.score;
+    document.getElementById('weapon').textContent =
+      (state.player.weapon === 'laser' ? '🔵激光' : '🔴散射') + ' Lv' + state.player.weaponLevel;
+    document.getElementById('sub').textContent =
+      state.player.sub ? state.player.sub + ' Lv' + state.player.subLevel : '无';
+    var bombBtn = document.getElementById('btn-bomb');
+    bombBtn.textContent = '💣 炸弹 ×' + state.bombs;
+    bombBtn.disabled = state.bombs <= 0 || state.status !== 'playing';
     document.getElementById('lives').textContent = '❤️'.repeat(Math.max(0, state.lives)) || '—';
     document.getElementById('wave').textContent = state.wave;
     if (state.score > best) {
@@ -146,7 +217,7 @@
       statusEl.textContent = '💥 战机坠毁！得分 ' + state.score + '，击毁 ' + state.kills + ' 架';
       btn.textContent = '再来一局';
     } else if (state.status === 'playing') {
-      statusEl.textContent = raf ? '躲开敌弹，击毁敌机！' : '已暂停';
+      statusEl.textContent = !raf ? '已暂停' : state.boss ? '⚠️ Boss 来袭！先打炮塔，空格放炸弹' : '躲开敌弹，击毁敌机！';
       btn.textContent = raf ? '暂停' : '继续';
     } else {
       btn.textContent = '开始游戏';
@@ -189,8 +260,17 @@
     }
   });
 
+  function fireBomb() {
+    if (state.status === 'playing' && state.bombs > 0) {
+      state = L.useBomb(state);
+      draw(0);
+    }
+  }
+  document.getElementById('btn-bomb').addEventListener('click', fireBomb);
+
   document.addEventListener('keydown', function (ev) {
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(ev.key)) ev.preventDefault();
+    if ((ev.key === ' ' || ev.key === 'b' || ev.key === 'B') && !ev.repeat) fireBomb();
     keys[ev.key] = true;
     if (state.status === 'ready' && ev.key.indexOf('Arrow') === 0) {
       state = L.start(state);

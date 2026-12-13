@@ -26,7 +26,7 @@ modern browser, on desktop or phone.
 | Minesweeper （扫雷） | `minesweeper/` | Beginner 9×9/10, intermediate 16×16/40, expert 30×16/99; first click always safe (mines placed after it), flood reveal, flags, chord reveal | — (puzzle) |
 | Snake （贪吃蛇） | `snake/` | 20×20 board, direction queue (no instant reversal), tail-chase is legal, speed rises with score | — (arcade) |
 | Whack-a-Mole （打仓鼠） | `whack/` | 60-second rounds, golden moles, combo bonuses, spawn rate and mole speed ramp up over time | — (arcade) |
-| Vertical Shooter （打飞机） | `shooter/` | Three enemy types (scout / weaver / gunship that shoots back), waves, power-up for double fire, 3 lives with invincibility frames | — (arcade) |
+| Vertical Shooter （打飞机） | `shooter/` | Three enemy types, dual main weapons (red scatter / blue piercing laser, 5 upgrade levels), M/H sub-weapons (straight / homing missiles), bomb stock, shield pickups, a turreted boss every 5 waves with two phases, 3 lives | — (arcade) |
 
 ## Two modes (the five board/card games)
 
@@ -92,7 +92,7 @@ cd xiangqi && node test-aivai.js    # AI-vs-AI self-play smoke test
 # 2048/ minesweeper/ snake/ whack/ shooter/
 ```
 
-**1440 rule test cases** in total, all passing (CI runs every suite on each
+**1498 rule test cases** in total, all passing (CI runs every suite on each
 push and pull request):
 
 - Xiangqi: 64 — opening move count, cannon/horse/elephant blocking rules,
@@ -124,8 +124,9 @@ push and pull request):
   wall/self collision, legal tail-chase, speed curve
 - Whack-a-Mole: 55 — spawn/expire, scoring incl. golden moles and combo
   bonus, miss penalty, difficulty ramp, full-round simulation
-- Vertical Shooter: 55 — movement clamping, firing, spawning, bullet/enemy
-  and player collisions, lives/invincibility, power-ups, wave scaling
+- Vertical Shooter: 113 — movement clamping, firing, spawning, collisions,
+  lives/invincibility, dual main-weapon upgrade/switch, M/H sub-weapon homing,
+  bomb stock/screen-clear, shield, boss spawn/turrets/phases/settlement
 
 See `tests/TEST-REPORT.md` for the full verification record, including
 headless mobile-viewport rendering checks (390×844, zero JS errors).
@@ -189,7 +190,7 @@ Honest list of what is intentionally not implemented:
 | 扫雷 | `minesweeper/` | 初/中/高级三档，首击必安全，洪泛展开、插旗、双击快速展开 |
 | 贪吃蛇 | `snake/` | 方向队列防瞬间掉头，追尾合法，速度随分数递增 |
 | 打仓鼠 | `whack/` | 60 秒一局，金地鼠、连击奖励，难度随时间递增 |
-| 打飞机 | `shooter/` | 纵版射击，三种敌机（炮舰会还击），波次递增，强化双发，3 条命 |
+| 打飞机 | `shooter/` | 纵版射击，双主武器（红散射/蓝激光，5 级升级）、M/H 双副武器、炸弹库存、护盾拾取、每 5 波双炮塔 Boss（两阶段），3 条命 |
 
 ## 两种模式
 
@@ -224,9 +225,9 @@ cd xiangqi && node test.js         # 规则测试，每款游戏同理
 cd xiangqi && node test-aivai.js   # AI 自对弈冒烟测试，每款游戏同理
 ```
 
-规则测试共 **1440 个用例**全部通过（象棋 64、国际象棋 93、跳棋 70、军棋
+规则测试共 **1498 个用例**全部通过（象棋 64、国际象棋 93、跳棋 70、军棋
 426、斗地主 149、五子棋 63、蜘蛛纸牌 107、德州扑克 118、2048 55、扫雷
-138、贪吃蛇 47、打仓鼠 55、打飞机 55），含国际象棋 perft 与已知值核对、
+138、贪吃蛇 47、打仓鼠 55、打飞机 113），含国际象棋 perft 与已知值核对、
 斗地主 300 局自对弈牌数守恒、德州牌型判定与边池结算、扫雷首击安全等。
 CI 在每次 push/PR 时自动跑全部测试。完整验证记录见 `tests/TEST-REPORT.md`。
 
